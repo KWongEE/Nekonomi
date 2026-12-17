@@ -233,3 +233,23 @@ Once in a household, `/household` shows its members, the invite code, and manage
 
 ### Blocked by
 - Issue #13
+
+---
+
+## Issue #16: Add Pantry Items by Photo Scan
+
+### What to build
+Let a user add many pantry items at once by taking or uploading photos of their shelves, fridge, or a grocery receipt. The browser downsizes each photo (long edge ~1,568 px, JPEG ~0.8 quality) before upload; a server action sends the images to the Claude API (Claude Haiku 5.5, vision) and asks for structured JSON (`name`, `quantity`, `unit`, `category`). The detected items are shown on an editable review screen — nothing is saved until the user confirms. Confirmed items go through the existing get-or-create ingredient + household-scoped pantry upsert, so duplicates merge into existing rows. The API key lives only on the server (`ANTHROPIC_API_KEY`).
+
+### Acceptance criteria
+- [ ] Pantry page has a "Scan photos" entry point that accepts camera capture or file upload (JPEG/PNG/WebP/HEIC), up to 5 photos per scan.
+- [ ] Photos are resized/compressed client-side before upload; the server rejects anything over the size/count limits.
+- [ ] Server action calls Claude Haiku 5.5 with the images and returns a validated list of items (name, optional quantity/unit, category matching the existing category enum); malformed model output is handled gracefully.
+- [ ] Review screen lists detected items with checkboxes and editable name/quantity/unit/category; items already in the household pantry are flagged and start unchecked (checking one updates its quantity/unit).
+- [ ] Only confirmed items are saved, via the existing get-or-create ingredient and household-scoped pantry upsert.
+- [ ] Per-household daily cap (30 photos per rolling 24 hours, tracked in a `photo_scans` table) is enforced server-side, with a clear message when hit.
+- [ ] Errors (API down, out of credits, no food detected) show a friendly message and fall back to manual add.
+- [ ] Works on a mobile browser and from the installed PWA.
+
+### Blocked by
+- None — pantry, categories, and household scoping (Issues #3, #4, #14) are complete.
