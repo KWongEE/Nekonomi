@@ -125,6 +125,20 @@ export const pantry = pgTable("pantry", {
     .notNull(),
 });
 
+// ─── PhotoScans ───────────────────────────────────────────
+// One row per photo sent to the Claude API for pantry scanning (Issue #16).
+// Only used to enforce the per-household daily scan cap — no image data or
+// results are stored here.
+export const photoScans = pgTable("photo_scans", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  createdOn: timestamp("created_on", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 // ─── Recipes ──────────────────────────────────────────────
 export const recipes = pgTable("recipes", {
   id: uuid("id").defaultRandom().primaryKey(),

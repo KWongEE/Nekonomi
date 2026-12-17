@@ -7,6 +7,7 @@ import { ingredients, pantry } from "@/db/schema";
 import type { IngredientCategory } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { getHouseholdMemberIds } from "@/lib/household";
+import { upsertPantryItem } from "@/lib/pantry";
 
 // ─── Add a pantry item ────────────────────────────────────
 export async function addPantryItem(formData: FormData) {
@@ -20,37 +21,15 @@ export async function addPantryItem(formData: FormData) {
 
   if (!name) throw new Error("Ingredient name is required");
 
-  // Upsert the ingredient (insert if name doesn't exist yet)
-  const [ingredient] = await db
-    .insert(ingredients)
-    .values({ name, category })
-    .onConflictDoUpdate({ target: ingredients.name, set: { category } })
-    .returning();
-
-  // Check if anyone in the household already has this ingredient in the pantry
-  const memberIds = await getHouseholdMemberIds(session.user.id);
-  const existing = await db
-    .select()
-    .from(pantry)
-    .where(
-      and(
-        inArray(pantry.userId, memberIds),
-        eq(pantry.ingredientId, ingredient.id)
-      )
-    )
-    .limit(1);
-
-  if (existing.length > 0) {
-    // Already in pantry — just refresh the page
-    revalidatePath("/pantry");
-    return;
-  }
-
-  await db.insert(pantry).values({
+  // Already in the household's pantry → left as is, just refresh the page
+  await upsertPantryItem({
     userId: session.user.id,
-    ingredientId: ingredient.id,
+    memberIds: await getHouseholdMemberIds(session.user.id),
+    name,
+    category,
     quantity: quantity || null,
     unit: unit || null,
+    updateExisting: false,
   });
 
   revalidatePath("/pantry");

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getPantryItems } from "./actions";
 import { AddItemForm } from "./AddItemForm";
 import { RemoveButton } from "./RemoveButton";
+import { ScanPhotos } from "./ScanPhotos";
 import { HomeLink } from "@/components/HomeLink";
 import type { IngredientCategory } from "@/db/schema";
 
@@ -67,6 +68,14 @@ export default async function PantryPage() {
           <span className="text-xs text-slate-500">
             Hi, {session.user.name?.split(" ")[0] ?? session.user.email} 👋
           </span>
+        </div>
+
+        {/* Add items by photo (Issue #16) */}
+        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+          <h2 className="mb-4 text-sm font-semibold uppercase tracking-widest text-slate-400">
+            Add by Photo
+          </h2>
+          <ScanPhotos existingNames={items.map((item) => item.name)} />
         </div>
 
         {/* Add item form */}

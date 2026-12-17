@@ -2,19 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { addPantryItem } from "./actions";
-
-const CATEGORIES = [
-  { value: "produce", label: "🥦 Produce" },
-  { value: "dairy", label: "🥛 Dairy" },
-  { value: "meat_seafood", label: "🥩 Meat & Seafood" },
-  { value: "bakery", label: "🍞 Bakery" },
-  { value: "frozen", label: "🧊 Frozen" },
-  { value: "dry_goods", label: "🌾 Dry Goods" },
-  { value: "beverages", label: "🥤 Beverages" },
-  { value: "condiments", label: "🧴 Condiments" },
-  { value: "snacks", label: "🍿 Snacks" },
-  { value: "other", label: "📦 Other" },
-];
+import { CATEGORIES } from "./categories";
 
 export function AddItemForm() {
   const formRef = useRef<HTMLFormElement>(null);
