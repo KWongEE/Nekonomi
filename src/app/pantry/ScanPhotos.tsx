@@ -79,6 +79,7 @@ export function ScanPhotos({ existingNames }: { existingNames: string[] }) {
   const [rows, setRows] = useState<ReviewRow[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [photosLeftToday, setPhotosLeftToday] = useState<number | null>(null);
 
   async function handleFiles(fileList: FileList | null) {
     const files = Array.from(fileList ?? []);
@@ -86,9 +87,9 @@ export function ScanPhotos({ existingNames }: { existingNames: string[] }) {
     if (files.length === 0) return;
 
     setNotice(null);
-    const found: string[] = [];
+    const problemsFound: string[] = [];
     if (files.length > MAX_PHOTOS_PER_SCAN) {
-      found.push(`Only the first ${MAX_PHOTOS_PER_SCAN} photos were scanned.`);
+      problemsFound.push(`Only the first ${MAX_PHOTOS_PER_SCAN} photos were scanned.`);
     }
     const batch = files.slice(0, MAX_PHOTOS_PER_SCAN);
 
@@ -101,7 +102,7 @@ export function ScanPhotos({ existingNames }: { existingNames: string[] }) {
       try {
         blob = await resizePhoto(file);
       } catch {
-        found.push(`${label}This browser couldn't open that image. Try a JPEG or PNG.`);
+        problemsFound.push(`${label}This browser couldn't open that image. Try a JPEG or PNG.`);
         continue;
       }
 
@@ -109,34 +110,35 @@ export function ScanPhotos({ existingNames }: { existingNames: string[] }) {
       formData.append("photo", blob, "photo.jpg");
       try {
         const result = await scanPantryPhoto(formData);
+        if (result.photosLeftToday !== undefined) setPhotosLeftToday(result.photosLeftToday);
         if (result.ok) {
           results.push(result.items);
-          if (result.items.length === 0) found.push(`${label}No food found in this photo.`);
+          if (result.items.length === 0) problemsFound.push(`${label}No food found in this photo.`);
         } else {
-          found.push(`${label}${result.error}`);
+          problemsFound.push(`${label}${result.error}`);
           if (result.limitReached) break; // daily cap: later photos would fail too
         }
       } catch {
-        found.push(`${label}Couldn't reach the server. Check your connection and try again.`);
+        problemsFound.push(`${label}Couldn't reach the server. Check your connection and try again.`);
       }
     }
 
-    const have = new Set(existingNames);
+    const alreadyOwned = new Set(existingNames);
     const merged = mergeScannedItems(results);
     setRows(
       merged.map((item, i) => ({
         key: i,
         // Items the household already has start unchecked, so saving doesn't
         // overwrite their quantity unless the user opts in.
-        checked: !have.has(item.name),
-        alreadyHave: have.has(item.name),
+        checked: !alreadyOwned.has(item.name),
+        alreadyHave: alreadyOwned.has(item.name),
         name: item.name,
         quantity: item.quantity === null ? "" : String(item.quantity),
         unit: item.unit ?? "",
         category: item.category,
       }))
     );
-    setProblems(found);
+    setProblems(problemsFound);
     setPhase(merged.length > 0 ? { kind: "review" } : { kind: "idle" });
   }
 
@@ -191,6 +193,11 @@ export function ScanPhotos({ existingNames }: { existingNames: string[] }) {
           <p className="text-sm text-slate-400">
             {`Take or upload up to ${MAX_PHOTOS_PER_SCAN} photos of your shelves, fridge or a grocery receipt. You'll check the list before anything is saved.`}
           </p>
+          {photosLeftToday !== null && (
+            <p className="text-xs text-slate-500">
+              {`Your household has ${photosLeftToday} photo scan${photosLeftToday === 1 ? "" : "s"} left today.`}
+            </p>
+          )}
           <label
             className={`inline-flex cursor-pointer items-center gap-2 rounded-xl bg-amber-400 px-6 py-3 text-sm font-semibold text-slate-900 transition hover:bg-amber-300 active:scale-95 ${
               phase.kind === "scanning" ? "pointer-events-none opacity-50" : ""

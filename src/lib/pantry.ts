@@ -38,14 +38,11 @@ export async function upsertPantryItem(opts: {
 
   if (existing) {
     if (!updateExisting || (quantity === null && unit === null)) return "unchanged";
-    await db
-      .update(pantry)
-      .set({
-        ...(quantity !== null && { quantity }),
-        ...(unit !== null && { unit }),
-        updatedOn: new Date(),
-      })
-      .where(eq(pantry.id, existing.id));
+    // Only overwrite the fields that were given; a blank one keeps its old value.
+    const changes: Partial<typeof pantry.$inferInsert> = { updatedOn: new Date() };
+    if (quantity !== null) changes.quantity = quantity;
+    if (unit !== null) changes.unit = unit;
+    await db.update(pantry).set(changes).where(eq(pantry.id, existing.id));
     return "updated";
   }
 

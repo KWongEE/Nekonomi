@@ -20,9 +20,18 @@ import {
   type ScannedItem,
 } from "./scan";
 
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+// What the user sees for each way detectPantryItems can fail.
+const SCAN_ERROR_MESSAGES = {
+  unreadable: "Couldn't read this photo. Try a clearer, closer shot.",
+  busy: "Photo scanning is busy right now. Wait a minute and try again.",
+  unavailable: "Photo scanning isn't available right now. You can still add items by hand below.",
+} as const;
+
 export type ScanPhotoResult =
   | { ok: true; items: ScannedItem[]; photosLeftToday: number }
-  | { ok: false; error: string; limitReached?: boolean };
+  | { ok: false; error: string; limitReached?: boolean; photosLeftToday?: number };
 
 // ─── Scan one photo ───────────────────────────────────────
 // The client sends photos one at a time: each stays under the 1 MB Server
@@ -47,7 +56,7 @@ export async function scanPantryPhoto(formData: FormData): Promise<ScanPhotoResu
 
   // Per-household daily cap, counted in photos over a rolling 24 hours.
   const memberIds = await getHouseholdMemberIds(session.user.id);
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const since = new Date(Date.now() - ONE_DAY_MS);
   const [{ used }] = await db
     .select({ used: count() })
     .from(photoScans)
@@ -57,6 +66,7 @@ export async function scanPantryPhoto(formData: FormData): Promise<ScanPhotoResu
       ok: false,
       error: `Your household has used all ${DAILY_PHOTO_LIMIT} photo scans for today. Try again tomorrow, or add items by hand below.`,
       limitReached: true,
+      photosLeftToday: 0,
     };
   }
 
@@ -64,15 +74,12 @@ export async function scanPantryPhoto(formData: FormData): Promise<ScanPhotoResu
   await db.insert(photoScans).values({ userId: session.user.id });
 
   const result = await detectPantryItems(Buffer.from(bytes).toString("base64"), mediaType);
-  const photosLeftToday = DAILY_PHOTO_LIMIT - used - 1;
+  // `used` was counted before this photo was recorded, so this photo is one more.
+  const usedIncludingThisPhoto = used + 1;
+  const photosLeftToday = DAILY_PHOTO_LIMIT - usedIncludingThisPhoto;
 
   if (!result.ok) {
-    const error = {
-      unreadable: "Couldn't read this photo. Try a clearer, closer shot.",
-      busy: "Photo scanning is busy right now. Wait a minute and try again.",
-      unavailable: "Photo scanning isn't available right now. You can still add items by hand below.",
-    }[result.reason];
-    return { ok: false, error };
+    return { ok: false, error: SCAN_ERROR_MESSAGES[result.reason], photosLeftToday };
   }
 
   const items = result.items

@@ -9,7 +9,16 @@ import type { SupportedImageType } from "@/app/pantry/scan";
 
 const MODEL = "claude-haiku-5-5";
 
+// z.enum needs a list TypeScript knows has at least one entry; .map() returns a
+// plain string[], so this cast says "non-empty" (CATEGORIES has 10 entries).
 const CATEGORY_VALUES = CATEGORIES.map((c) => c.value) as [string, ...string[]];
+
+// A ceiling on the reply, not a target: you're billed only for what's generated.
+// Each item is about 30 tokens of JSON, so this fits a 100-item receipt (the
+// most the review screen will save at once) plus the model's brief thinking.
+// If a reply ever hits it, the cut-off JSON can't be parsed and the user sees
+// "Couldn't read this photo".
+const MAX_OUTPUT_TOKENS = 4000;
 
 const DetectedItemsSchema = z.object({
   items: z.array(
@@ -51,7 +60,7 @@ export async function detectPantryItems(
   try {
     const response = await client.messages.parse({
       model: MODEL,
-      max_tokens: 8000,
+      max_tokens: MAX_OUTPUT_TOKENS,
       // Reading labels off one photo is a simple extraction task.
       output_config: {
         effort: "low",
