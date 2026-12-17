@@ -253,3 +253,46 @@ Let a user add many pantry items at once by taking or uploading photos of their 
 
 ### Blocked by
 - None — pantry, categories, and household scoping (Issues #3, #4, #14) are complete.
+
+---
+
+## Issue #17: Scan Pantry Photos with Your Phone from the Desktop
+
+### What to build
+On a computer without a camera, let a user scan pantry photos with their phone instead. The desktop "Add by Photo" card gets a "Use your phone" option that shows a QR code. Scanning it opens a phone page (no sign-in needed) where the user takes up to 5 photos. The phone resizes and uploads each photo exactly as in Issue #16, and the server scans it right away. The phone never calls the Claude API and never sees the API key: the server makes the call, replies to the phone with what it found, and stores only the detected items (never the photo) on a short-lived `scan_handoffs` row tied to a single-use code. The desktop checks that row every ~2 seconds and adds new items to the existing review screen as each photo comes in. Nothing is saved to the pantry until the user confirms on the desktop.
+
+The code in the QR link is the only thing that lets the phone upload, which is the point: no Google sign-in on the phone. It is limited by a 10-minute expiry, the household's daily photo limit and the desktop review step.
+
+### Acceptance criteria
+
+**Starting a handoff (desktop)**
+- [ ] The "Use your phone" option appears only on devices without a touch screen as the main input (CSS `(pointer: coarse)` hides it), since a phone can't scan its own QR code.
+- [ ] Choosing it creates a handoff and shows a QR code of the phone page's URL, drawn dark-on-light with a white margin (inside the dark card) so phone cameras read it reliably, plus a "Copy link" button for sending the link to yourself.
+- [ ] Each handoff has a random, hard-to-guess code (at least 128 bits), belongs to the user who created it, expires after 10 minutes, and can't be used once the desktop has collected its results or cancelled it.
+- [ ] The desktop shows the time left ("Code expires in 8:42") and, once it runs out, a "New code" button instead of a QR code that silently stops working.
+
+**Taking photos (phone)**
+- [ ] The phone page is reachable without signing in, but only with a valid, unexpired code. An expired or used code shows "This link has expired. Make a new QR code on your computer."; a code cancelled on the desktop shows "This scan was cancelled on your computer."
+- [ ] The page says which pantry the photos go to ("Adding to the Smith household's pantry", or "Adding to your pantry" for a user without a household) so the user knows they scanned the right code.
+- [ ] The main button opens the rear camera directly (`capture="environment"`), with a smaller "Choose from gallery" link. After each photo it shows a thumbnail, the count ("2 of 5"), and "Take another" / "Done".
+- [ ] After each photo the phone shows the result from the server's reply: "Found 8 items" or "No food found. Try again, closer up."
+- [ ] Leaving the page while a photo is still uploading asks for confirmation first.
+- [ ] After "Done", the phone shows that the photos were sent and tells the user to finish on their computer.
+
+**Scanning (server)**
+- [ ] The phone's uploads reuse Issue #16's browser resize and scan path; photos count against the daily limit (30 per rolling 24 hours) of the household of the user who created the handoff. The Claude API is only ever called from the server.
+- [ ] Photos are never stored. Only the normalized items are saved on the handoff, and the row is deleted once collected or expired.
+
+**Reviewing (desktop)**
+- [ ] The desktop shows progress ("Waiting for your phone…", "2 photos received") and checks for results every ~2 seconds. It pauses checking while the tab is hidden, resumes when it's visible again, and stops once the handoff expires, is cancelled or the user leaves the page.
+- [ ] Items appear in the existing review screen as each photo arrives, rather than after the phone says "Done", with already-owned items flagged and unchecked. Saving goes through the existing `saveScannedItems` action.
+- [ ] When new items arrive while the tab isn't being looked at, the tab title changes (e.g. "(8) Items ready · Nekonomi") and resets once the user returns.
+- [ ] Cancelling on the desktop ends the handoff, so the phone can't upload any more photos.
+- [ ] Errors (expired code, daily limit reached, scan failed) show friendly messages on both devices, and manual add still works.
+
+### Out of scope
+- Push notifications or a live connection between devices: checking every 2 seconds is fast enough.
+- Pairing a phone permanently: each handoff is a fresh 10-minute code.
+
+### Blocked by
+- Issue #16 (Add Pantry Items by Photo Scan), complete.
