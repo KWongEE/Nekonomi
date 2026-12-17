@@ -32,7 +32,7 @@ describe("normalizeScannedItem", () => {
   });
 
   it("treats missing, zero, negative or non-numeric quantities as unknown", () => {
-    for (const quantity of [null, "", 0, -3, "abc", Infinity]) {
+    for (const quantity of [null, "", 0, -3, "abc", Infinity, 0.001, 100_000_000, "1e15"]) {
       expect(normalizeScannedItem({ name: "rice", quantity })?.quantity).toBeNull();
     }
   });

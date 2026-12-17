@@ -18,7 +18,8 @@ export const RESIZE_LONG_EDGE_PX = 1568;
 
 const NAME_MAX = 100;
 const UNIT_MAX = 50;
-// pantry.quantity is numeric(10, 2)
+// pantry.quantity is numeric(10, 2): 8 digits before the point, 2 after.
+// Keep this in step with the column, or larger values fail to save.
 const QUANTITY_MAX = 99_999_999.99;
 
 const CATEGORY_VALUES = new Set<string>(CATEGORIES.map((c) => c.value));
@@ -73,8 +74,10 @@ export function normalizeScannedItem(raw: {
     typeof raw.quantity === "string" && raw.quantity.trim() !== ""
       ? Number(raw.quantity)
       : raw.quantity;
-  if (typeof q === "number" && Number.isFinite(q) && q > 0) {
-    quantity = Math.min(Math.round(q * 100) / 100, QUANTITY_MAX);
+  if (typeof q === "number" && Number.isFinite(q)) {
+    const rounded = Math.round(q * 100) / 100;
+    // Anything the column can't hold is a misread, not a real amount: treat it as unknown.
+    if (rounded > 0 && rounded <= QUANTITY_MAX) quantity = rounded;
   }
 
   const unitStr = typeof raw.unit === "string" ? raw.unit.trim().toLowerCase() : "";
@@ -101,10 +104,8 @@ export function mergeScannedItems(lists: ScannedItem[][]): ScannedItem[] {
       continue;
     }
     if (existing.unit === item.unit && existing.quantity !== null && item.quantity !== null) {
-      existing.quantity = Math.min(
-        Math.round((existing.quantity + item.quantity) * 100) / 100,
-        QUANTITY_MAX
-      );
+      const sum = Math.round((existing.quantity + item.quantity) * 100) / 100;
+      existing.quantity = sum <= QUANTITY_MAX ? sum : null;
     }
   }
   return [...byName.values()];
