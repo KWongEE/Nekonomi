@@ -281,10 +281,10 @@ The code in the QR link is the only thing that lets the phone upload, which is t
 
 **Scanning (server)**
 - [ ] The phone's uploads reuse Issue #16's browser resize and scan path; photos count against the daily limit (30 per rolling 24 hours) of the household of the user who created the handoff. The Claude API is only ever called from the server.
-- [ ] Photos are never stored. Only the normalized items are saved on the handoff, and the row is deleted once collected or expired.
+- [ ] Photos are never stored. Only the normalized items are saved on the handoff; they're cleared once the desktop saves or cancels, and expired handoffs are deleted (whenever someone starts a new one).
 
 **Reviewing (desktop)**
-- [ ] The desktop shows progress ("Waiting for your phone…", "2 photos received") and checks for results every ~2 seconds. It pauses checking while the tab is hidden, resumes when it's visible again, and stops once the handoff expires, is cancelled or the user leaves the page.
+- [ ] The desktop shows progress ("Waiting for your phone…", "2 photos received") and checks for results every ~2 seconds. It slows to every ~10 seconds while the tab is hidden (so the tab title can still flag new items), checks straight away when it's visible again, and stops once the handoff expires, is cancelled or the user leaves the page.
 - [ ] Items appear in the existing review screen as each photo arrives, rather than after the phone says "Done", with already-owned items flagged and unchecked. Saving goes through the existing `saveScannedItems` action.
 - [ ] When new items arrive while the tab isn't being looked at, the tab title changes (e.g. "(8) Items ready · Nekonomi") and resets once the user returns.
 - [ ] Cancelling on the desktop ends the handoff, so the phone can't upload any more photos.
