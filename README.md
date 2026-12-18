@@ -118,3 +118,16 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+### Checks and CI
+
+```bash
+npm run lint        # ESLint
+npm run typecheck   # TypeScript
+npm run test:unit   # tests that need no database
+npm test            # every test, including *.db.test.ts (uses DATABASE_URL)
+```
+
+Database tests (`*.db.test.ts`) run the real server code against the database in `DATABASE_URL`, using throwaway `vitest-…@nekonomi.local` users that are deleted afterwards.
+
+Every pull request and push to `main` runs **GitHub Actions CI** (`.github/workflows/ci.yml`): lint, type check and unit tests. Database tests don't run in CI yet, since CI must not use the production database. Vercel builds a preview of every pull request and deploys `main` to production. `main` is protected: changes go through a pull request, and CI and the Vercel build must pass before it can merge.
