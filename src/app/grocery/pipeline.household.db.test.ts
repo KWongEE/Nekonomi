@@ -6,7 +6,7 @@ import { users, households, ingredients, pantry, groceryList } from "@/db/schema
 import { migrateGroceryItemToPantry } from "./pipeline";
 
 // Integration tests for the household-scoping added on top of the pipeline
-// tested in pipeline.test.ts — separate file/user pool so its hooks don't
+// tested in pipeline.db.test.ts — separate file/user pool so its hooks don't
 // interfere with the single-user scenarios there.
 const EMAIL_A = "vitest-household-a@nekonomi.local";
 const EMAIL_B = "vitest-household-b@nekonomi.local";
