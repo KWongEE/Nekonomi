@@ -30,11 +30,28 @@ Existing solutions typically separate recipe discovery from pantry management, f
 - **🪄 Smart Meal Suggestions:** Personalized recipe recommendations based purely on what's currently available in your pantry.
 - **🛒 Intelligent Grocery Lists:** Automatically generate shopping lists based on what's missing for your planned meals.
 - **🔄 Auto-Migration:** Items automatically move to your Pantry when checked off the Grocery List.
-- **📷 Add by Photo:** Snap your shelves, fridge or a grocery receipt and add everything in it to your Pantry at once.
+- **📷 Add by Photo:** Snap your shelves, fridge or a grocery receipt and add everything in it to your Pantry at once, even from a computer, by scanning a QR code with your phone.
 
 ---
 
 ## 🆕 Updates
+
+### 📱 Scan with Your Phone from a Computer (Issue #17)
+
+Most computers don't have a good camera, so **Add by Photo** on a computer now has a **📱 Use your phone** button:
+
+1. Click **Use your phone**. A QR code appears, along with a **Copy link** button and a 10-minute countdown.
+2. Scan the QR code with your phone's camera. The page that opens needs no sign-in: it shows which pantry the photos will go to and opens the rear camera straight away.
+3. Take up to 5 photos. After each one, the phone shows how many items it found (or asks you to try again, closer up).
+4. The items appear on your computer's review screen as each photo arrives. If you're on another tab, its title changes to "(8) Items ready · Nekonomi". Tap **Done** on the phone when you're finished.
+5. Review and save on the computer as usual. Nothing is added until you confirm there.
+
+**How it works**
+- The computer creates a short-lived **handoff** with a random, single-use code (128 bits), stored only as a SHA-256 hash in the `scan_handoffs` table. The code in the QR link is what lets the phone upload, instead of a sign-in.
+- The phone resizes and uploads each photo just like the regular scan. The **server** calls Claude, replies to the phone with what it found, and stores only the list of items (never the photo) for the computer to collect. The phone never sees the API key.
+- The computer checks for new items every 2 seconds (every 10 while the tab is hidden), rather than holding a connection open, which suits Vercel's serverless functions.
+- Safety limits: codes expire after 10 minutes, work for at most 5 photos, and stop working as soon as the computer saves or cancels. Photos count toward the household's daily limit of 30. Stored items are cleared once you save or cancel.
+- The button is hidden on phones and tablets, since a phone can't scan its own QR code. On a phone, just use **Scan photos**.
 
 ### 📷 Add Pantry Items by Photo (Issue #16)
 

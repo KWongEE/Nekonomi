@@ -8,6 +8,9 @@ import {
   primaryKey,
   numeric,
   pgEnum,
+  jsonb,
+  boolean,
+  index,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
@@ -27,6 +30,7 @@ export const ingredientCategoryEnum = pgEnum("ingredient_category", [
 
 export type IngredientCategory = (typeof ingredientCategoryEnum.enumValues)[number];
 import type { AdapterAccountType } from "next-auth/adapters";
+import type { ScannedItem } from "@/app/pantry/scan";
 
 // ─── Users ────────────────────────────────────────────────
 export const users = pgTable("users", {
@@ -138,6 +142,35 @@ export const photoScans = pgTable("photo_scans", {
     .defaultNow()
     .notNull(),
 });
+
+// ─── Phone scan handoffs (Issue #17) ──────────────────────
+// A short-lived link between a desktop and a phone: the desktop shows a QR
+// code with a random code, the phone uploads photos with it, and the detected
+// items wait here until the desktop picks them up. Photos are never stored.
+export const scanHandoffs = pgTable(
+  "scan_handoffs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    // SHA-256 of the code in the QR link, so a database leak can't be used to
+    // upload to someone's pantry. The code itself is only ever in the link.
+    codeHash: text("code_hash").notNull().unique(),
+    // The desktop user who started it; their household's daily limit applies.
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // open → cancelled (desktop cancelled) or collected (desktop saved).
+    status: varchar("status", { length: 20 }).$type<"open" | "cancelled" | "collected">().notNull().default("open"),
+    // Every item found so far, in arrival order. The desktop asks for the ones
+    // after the last index it has seen.
+    items: jsonb("items").$type<ScannedItem[]>().notNull().default([]),
+    photosReceived: integer("photos_received").notNull().default(0),
+    // The phone tapped "Done".
+    phoneDone: boolean("phone_done").notNull().default(false),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdOn: timestamp("created_on", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("scan_handoffs_expires_at_idx").on(t.expiresAt)]
+);
 
 // ─── Recipes ──────────────────────────────────────────────
 export const recipes = pgTable("recipes", {
