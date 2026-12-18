@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { LogMealButtons } from "./LogMealButtons";
 
 export const metadata = {
   title: "Nekonomi",
@@ -27,6 +28,12 @@ const FEATURES = [
     description: "See what's missing for your planned meals",
   },
   {
+    href: "/cat",
+    icon: "🐱",
+    label: "Meal Log",
+    description: "Everything you've eaten. The Nekonomi cat moves in soon",
+  },
+  {
     href: "/household",
     icon: "🏠",
     label: "Household",
@@ -51,6 +58,9 @@ export default async function Home() {
             Hi, {session.user.name?.split(" ")[0] ?? session.user.email} — what would you like to do?
           </p>
         </div>
+
+        {/* Log a meal (Issue #18) */}
+        <LogMealButtons />
 
         {/* Feature links */}
         <div className="flex flex-col gap-4">
