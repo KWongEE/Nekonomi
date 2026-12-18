@@ -402,3 +402,79 @@ A pixel-art cat that the household shares and feeds by eating. It's a virtual pe
 
 ### Blocked by
 - Issue #18 (Meal Log), Issue #19 (Cooking Mode and "I Made This") and Issue #20 (Tasties).
+
+---
+
+## Issue #22: Meal Log Views: Day, Week, Month and Year
+
+### What to build
+Make the meal log on `/cat` (Issue #18) browsable over time. A switcher moves between four views: **Day** (that day's meals as a list), **Week** (7 columns, Monday to Sunday), **Month** (a calendar grid with a small 🍳 or 🍜 dot per meal) and **Year** (a GitHub-style grid of every day, shaded by home-cooked versus eaten-out meals). Each view has previous/next arrows and a "Today" button. Tapping any day opens its **day detail**: the meals eaten that day and, once the cat exists (Issue #21), the cat's hunger and shape on that day.
+
+### Acceptance criteria
+- [ ] `/cat` has a Day / Week / Month / Year switcher, plus the existing Mine / Household toggle, which applies to every view. The chosen view and period are in the URL, so they survive a refresh and can be bookmarked.
+- [ ] Each view has previous / next arrows and a "Today" button. Weeks start on Monday, and "today" is the user's own calendar date.
+- [ ] Week view: 7 columns with each day's meals. Month view: a calendar grid with one 🍳 (home-cooked) or 🍜 (eaten out) dot per meal. Year view: one square per day, shaded from mostly home-cooked to mostly eaten out, with empty days left blank and a small legend.
+- [ ] Tapping a day in any view opens its day detail: the date, each meal (name, who logged it in household view, delete for your own), and home versus out counts.
+- [ ] Once Issue #21 is built, the day detail also shows the cat's hunger and shape on that day, worked out from the meal log with the same rules as the live cat (no stored snapshots; deleting a meal can change that day's history).
+- [ ] Views load only the meals in the period shown, and stay usable on a phone (Week becomes a vertical list of days on narrow screens).
+- [ ] Date-range helpers (week, month and year boundaries; leap years; weeks crossing a month or year) are pure functions with unit tests.
+- [ ] All views are keyboard and screen-reader usable: each day square or dot has a label such as "Tue, Dec 15: 1 home-cooked, 1 eaten out".
+
+### Blocked by
+- Issue #18 (Meal Log). The cat's state in the day detail also needs Issue #21.
+
+---
+
+## Issue #23: Cuisine for Each Meal
+
+### What to build
+Give every named meal a **cuisine** (Japanese, Italian, Mexican…) so Wrapped (Issue #24) can chart what someone eats. When a meal with a name is logged, Claude (Haiku) picks the cuisine from a fixed list after the response has been sent, so logging stays instant. The cuisine shows next to the meal in the log, and anyone who logged a meal can change it. Unnamed meals are "Unknown".
+
+### Acceptance criteria
+- [ ] Meals get a `cuisine` column, one of a fixed list: Japanese, Chinese, Korean, Thai, Vietnamese, Indian, Middle Eastern, Mediterranean, Italian, French, Mexican, Latin American, American, Other, or Unknown. Empty means not yet worked out.
+- [ ] Logging a named meal saves it straight away; the cuisine is filled in afterwards, using Next.js `after()`, by Claude Haiku with structured output restricted to the list. Unnamed meals are set to Unknown without calling Claude.
+- [ ] If Claude fails, the meal stays saved with an empty cuisine, shown as Unknown, and the error goes to the server log only.
+- [ ] The meal name is sent to Claude as data to classify, never as instructions. Calls are counted against a per-household daily limit (e.g. 100), separate from photo scans.
+- [ ] The meal log shows each meal's cuisine, and the person who logged a meal can change it from a dropdown. A changed cuisine is never overwritten by Claude.
+- [ ] A one-off backfill classifies named meals logged before this issue.
+- [ ] Database tests cover: only the person who logged a meal can change its cuisine, and invalid cuisines are rejected. Claude is faked in tests.
+
+### Blocked by
+- Issue #18 (Meal Log).
+
+---
+
+## Issue #24: Nekonomi Wrapped
+
+### What to build
+A playful year-in-review, in the spirit of Spotify Wrapped. Each person can open their **Wrapped** for any year at any time: during the year it's "your year so far", and after it ends it's final. It's a series of full-screen cards, tapped or swiped through, built from their meal log, with a summary card at the end. Past years stay viewable.
+
+### Acceptance criteria
+
+**Access**
+- [ ] `/cat/wrapped/<year>` shows the signed-in user's own Wrapped for that year, linked from `/cat` ("Your 2026 Wrapped"). During the year it's labeled "so far".
+- [ ] Wrapped is personal: only the signed-in user's own meals, except the cat's journey, which is the household's shared cat.
+- [ ] A year with fewer than 10 logged meals shows a friendly "Not enough meals yet" card instead of thin statistics.
+
+**Cards** (each skipped when there isn't enough data for it)
+- [ ] **Totals:** meals logged, home-cooked versus eaten out, and the share cooked at home.
+- [ ] **Top cuisine**, with a pie chart of all cuisines (Issue #23); Unknown is left out of the chart.
+- [ ] **Favorite home-cooked meal** and **favorite meal out**: the most-logged names (case and spacing ignored), with how many times.
+- [ ] **When you eat out**: the weekday you ate out most ("You mostly ate out on Saturdays"), with a small bar chart of all seven days.
+- [ ] **Longest home-cooking streak**: the most consecutive days with at least one home-cooked meal.
+- [ ] **Best month**: the month with the highest share of home cooking.
+- [ ] **Tasties** (Issue #20): how many weeks you stayed within your allowance.
+- [ ] **The cat's journey** (Issue #21): the cat's shape on January 1 (or when it arrived) next to its shape at the end of the year or today, with a friendly caption.
+- [ ] **A title** based on the year, e.g. "Ramen Royalty" for a Japanese-heavy year or "Home Chef" for mostly home cooking, from a fixed list of fun titles.
+- [ ] **Summary card** with the highlights on one screen.
+
+**Quality**
+- [ ] All statistics are pure functions over a list of meals, with unit tests (ties, empty years, leap years, unnamed meals).
+- [ ] Cards work on a phone, with tap or swipe to move between them and arrow keys on a computer. Animations respect "reduce motion" settings.
+
+### Out of scope
+- Sharing Wrapped as an image or link outside Nekonomi (a possible follow-up).
+- A combined household Wrapped.
+
+### Blocked by
+- Issue #18 (Meal Log) and Issue #23 (Cuisine). The Tasties and cat cards need Issues #20 and #21; Wrapped can ship before them with those cards hidden.
