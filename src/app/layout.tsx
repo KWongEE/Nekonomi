@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { VercelAnalytics } from "@/components/VercelAnalytics";
+import { VercelInsights } from "@/components/VercelInsights";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -47,7 +47,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col bg-slate-950 text-slate-100">
         {children}
-        <VercelAnalytics />
+        <VercelInsights />
       </body>
     </html>
   );
