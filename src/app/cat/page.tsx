@@ -4,9 +4,12 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { auth } from "@/auth";
 import { HomeLink } from "@/components/HomeLink";
+import { tagMealCuisines } from "@/lib/meal-cuisine";
 import { getMealLog, getMealsBetween } from "./actions";
+import { CuisinePicker } from "./CuisinePicker";
 import { DeleteMealButton } from "./DeleteMealButton";
 import { DayView, MonthView, Totals, WeekView, YearView } from "./MealViews";
 import { MEAL_LOG_PAGE, formatMealDate, mealDisplayName } from "./meals";
@@ -40,7 +43,12 @@ export default async function CatPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  const userId = session?.user?.id;
+  if (!userId) redirect("/login");
+
+  // Fill in cuisines for meals logged before Issue #23, a few at a time,
+  // after the page has been sent.
+  after(() => tagMealCuisines(userId));
 
   const timeZone = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
   const today = todayInTimeZone(timeZone);
@@ -199,12 +207,16 @@ async function ListView({ state, today, href }: SectionProps) {
                 <Link
                   href={href({ period: "day", date: meal.eatenOn })}
                   prefetch={false}
-                  className="w-28 shrink-0 text-xs text-slate-500 hover:text-slate-300"
+                  className="w-20 shrink-0 text-xs text-slate-500 hover:text-slate-300 sm:w-28"
                 >
                   {formatMealDate(meal.eatenOn, currentYear)}
                 </Link>
-                <span className="flex-1 text-sm text-slate-100">{name}</span>
-                {state.who === "household" && <span className="text-xs text-slate-500">{meal.loggedBy}</span>}
+                {/* The cuisine sits under the name on phones, beside it on wider screens. */}
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-4">
+                  <span className="text-sm text-slate-100 sm:flex-1">{name}</span>
+                  <CuisinePicker mealId={meal.id} mealName={name} cuisine={meal.cuisine} editable={meal.isMine} />
+                </div>
+                {state.who === "household" && <span className="shrink-0 text-xs text-slate-500">{meal.loggedBy}</span>}
                 {meal.isMine ? (
                   <DeleteMealButton mealId={meal.id} mealName={name} />
                 ) : (
