@@ -1,17 +1,38 @@
-// The cat's page (Issue #18). For now it holds the meal log; the Nekonomi cat
-// itself moves in above it in Issue #21.
+// The cat's page. For now it holds the meal log (Issue #18), browsable as a
+// list or by Day, Week, Month and Year (Issue #22); the Nekonomi cat itself
+// moves in above it in Issue #21.
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { HomeLink } from "@/components/HomeLink";
-import { getMealLog } from "./actions";
+import { getMealLog, getMealsBetween } from "./actions";
 import { DeleteMealButton } from "./DeleteMealButton";
+import { DayView, MonthView, Totals, WeekView, YearView } from "./MealViews";
 import { MEAL_LOG_PAGE, formatMealDate, mealDisplayName } from "./meals";
+import {
+  type CalendarPeriod,
+  type Period,
+  PERIODS,
+  PERIOD_LABELS,
+  TIME_ZONE_COOKIE,
+  isIsoDate,
+  periodRange,
+  periodTitle,
+  shiftPeriod,
+  todayInTimeZone,
+} from "./periods";
+import { TimeZoneSync } from "./TimeZoneSync";
 
 export const metadata = {
   title: "Meal Log — Nekonomi",
   description: "Everything you and your household have eaten.",
 };
+
+type Who = "mine" | "household";
+type State = { who: Who; period: Period; date: string; show: number };
+
+const VIEWS = { day: DayView, week: WeekView, month: MonthView, year: YearView };
 
 export default async function CatPage({
   searchParams,
@@ -21,18 +42,25 @@ export default async function CatPage({
   const session = await auth();
   if (!session?.user) redirect("/login");
 
+  const timeZone = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
+  const today = todayInTimeZone(timeZone);
   const params = await searchParams;
-  const view = params.view === "household" ? "household" : "mine";
-  const shown = Math.min(Math.max(Number(params.show) || MEAL_LOG_PAGE, MEAL_LOG_PAGE), 1000);
-  const { entries, hasMore } = await getMealLog(view, shown);
-  const currentYear = new Date().getUTCFullYear();
+  const state: State = {
+    who: params.who === "household" ? "household" : "mine",
+    period: PERIODS.includes(params.period as Period) ? (params.period as Period) : "list",
+    date: isIsoDate(params.date) ? params.date : today,
+    show: Math.min(Math.max(Number(params.show) || MEAL_LOG_PAGE, MEAL_LOG_PAGE), 1000),
+  };
 
-  const href = (next: { view?: string; show?: number }) => {
+  // A link to this page with some of the state changed. Defaults are left out
+  // of the URL, so the plain /cat link stays clean.
+  const href = (next: Partial<State>) => {
+    const s = { ...state, show: MEAL_LOG_PAGE, ...next };
     const query = new URLSearchParams();
-    const nextView = next.view ?? view;
-    const nextShow = next.show ?? MEAL_LOG_PAGE;
-    if (nextView === "household") query.set("view", "household");
-    if (nextShow !== MEAL_LOG_PAGE) query.set("show", String(nextShow));
+    if (s.period !== "list") query.set("period", s.period);
+    if (s.period !== "list" && s.date !== today) query.set("date", s.date);
+    if (s.who === "household") query.set("who", "household");
+    if (s.period === "list" && s.show !== MEAL_LOG_PAGE) query.set("show", String(s.show));
     const text = query.toString();
     return text ? `/cat?${text}` : "/cat";
   };
@@ -44,6 +72,7 @@ export default async function CatPage({
 
   return (
     <div className="min-h-screen bg-slate-950 px-4 py-10 text-slate-100">
+      <TimeZoneSync serverTimeZone={timeZone} />
       <div className="mx-auto max-w-2xl space-y-8">
         <HomeLink />
 
@@ -54,69 +83,150 @@ export default async function CatPage({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-3">
-            <h2 className="text-sm font-semibold text-slate-300">
-              {view === "household" ? "Household meals" : "Your meals"}
-            </h2>
-            <nav className="flex gap-1" aria-label="Whose meals">
-              <Link href={href({ view: "mine" })} className={tabClass(view === "mine")}>
-                Mine
-              </Link>
-              <Link href={href({ view: "household" })} className={tabClass(view === "household")}>
-                Household
-              </Link>
-            </nav>
-          </div>
-
-          {entries.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-slate-500">
-              No meals logged yet. Use{" "}
-              <Link href="/" className="text-amber-300 underline underline-offset-4">
-                I cooked or I ate out
-              </Link>{" "}
-              on the home page.
-            </p>
-          ) : (
-            <ul>
-              {entries.map((meal, i) => {
-                const name = mealDisplayName(meal.kind, meal.name);
-                return (
-                  <li
-                    key={meal.id}
-                    className={`flex items-center gap-4 px-5 py-3 ${i !== 0 ? "border-t border-slate-800/60" : ""}`}
-                  >
-                    <span className="w-28 shrink-0 text-xs text-slate-500">
-                      {formatMealDate(meal.eatenOn, currentYear)}
-                    </span>
-                    <span className="flex-1 text-sm text-slate-100">{name}</span>
-                    {view === "household" && (
-                      <span className="text-xs text-slate-500">{meal.loggedBy}</span>
-                    )}
-                    {meal.isMine ? (
-                      <DeleteMealButton mealId={meal.id} mealName={name} />
-                    ) : (
-                      <span className="w-7" aria-hidden />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {hasMore && (
-            <div className="border-t border-slate-800 px-5 py-3 text-center">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav className="flex flex-wrap gap-1" aria-label="View">
+            {PERIODS.map((period) => (
               <Link
-                href={href({ show: shown + MEAL_LOG_PAGE })}
-                scroll={false}
-                className="text-sm text-amber-300 underline underline-offset-4"
+                key={period}
+                href={href({ period })}
+                aria-current={state.period === period ? "page" : undefined}
+                className={tabClass(state.period === period)}
               >
-                Show more
+                {PERIOD_LABELS[period]}
               </Link>
-            </div>
-          )}
+            ))}
+          </nav>
+          <nav className="flex gap-1" aria-label="Whose meals">
+            <Link href={href({ who: "mine" })} className={tabClass(state.who === "mine")}>
+              Mine
+            </Link>
+            <Link href={href({ who: "household" })} className={tabClass(state.who === "household")}>
+              Household
+            </Link>
+          </nav>
         </div>
+
+        {state.period === "list" ? (
+          <ListView state={state} today={today} href={href} />
+        ) : (
+          <CalendarView state={state} period={state.period} today={today} href={href} />
+        )}
       </div>
+    </div>
+  );
+}
+
+type SectionProps = { state: State; today: string; href: (next: Partial<State>) => string };
+
+async function CalendarView({ state, period, today, href }: SectionProps & { period: CalendarPeriod }) {
+  const { from, to } = periodRange(period, state.date);
+  const meals = await getMealsBetween(state.who, from, to);
+  const View = VIEWS[period];
+  const isCurrent = today >= from && today <= to;
+  const arrowClass =
+    "rounded-lg px-3 py-1.5 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-slate-100";
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-3">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-200">{periodTitle(period, state.date)}</h2>
+          <Totals meals={meals} />
+        </div>
+        <nav className="flex items-center gap-1" aria-label={`Change ${PERIOD_LABELS[period].toLowerCase()}`}>
+          <Link
+            href={href({ date: shiftPeriod(period, state.date, -1) })}
+            aria-label={`Previous ${PERIOD_LABELS[period].toLowerCase()}`}
+            className={arrowClass}
+          >
+            ←
+          </Link>
+          {!isCurrent && (
+            <Link href={href({ date: today })} className={arrowClass}>
+              Today
+            </Link>
+          )}
+          <Link
+            href={href({ date: shiftPeriod(period, state.date, 1) })}
+            aria-label={`Next ${PERIOD_LABELS[period].toLowerCase()}`}
+            className={arrowClass}
+          >
+            →
+          </Link>
+        </nav>
+      </div>
+      <View
+        date={state.date}
+        today={today}
+        meals={meals}
+        showWho={state.who === "household"}
+        dayHref={(date) => href({ period: "day", date })}
+      />
+    </div>
+  );
+}
+
+/** Every meal, newest first, 30 at a time (Issue #18). */
+async function ListView({ state, today, href }: SectionProps) {
+  const { entries, hasMore } = await getMealLog(state.who, state.show);
+  const currentYear = Number(today.slice(0, 4));
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
+      <div className="border-b border-slate-800 px-5 py-3">
+        <h2 className="text-sm font-semibold text-slate-300">
+          {state.who === "household" ? "Household meals" : "Your meals"}
+        </h2>
+      </div>
+
+      {entries.length === 0 ? (
+        <p className="px-5 py-10 text-center text-sm text-slate-500">
+          No meals logged yet. Use{" "}
+          <Link href="/" className="text-amber-300 underline underline-offset-4">
+            I cooked or I ate out
+          </Link>{" "}
+          on the home page.
+        </p>
+      ) : (
+        <ul>
+          {entries.map((meal, i) => {
+            const name = mealDisplayName(meal.kind, meal.name);
+            return (
+              <li
+                key={meal.id}
+                className={`flex items-center gap-4 px-5 py-3 ${i !== 0 ? "border-t border-slate-800/60" : ""}`}
+              >
+                <Link
+                  href={href({ period: "day", date: meal.eatenOn })}
+                  prefetch={false}
+                  className="w-28 shrink-0 text-xs text-slate-500 hover:text-slate-300"
+                >
+                  {formatMealDate(meal.eatenOn, currentYear)}
+                </Link>
+                <span className="flex-1 text-sm text-slate-100">{name}</span>
+                {state.who === "household" && <span className="text-xs text-slate-500">{meal.loggedBy}</span>}
+                {meal.isMine ? (
+                  <DeleteMealButton mealId={meal.id} mealName={name} />
+                ) : (
+                  <span className="w-7" aria-hidden />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {hasMore && (
+        <div className="border-t border-slate-800 px-5 py-3 text-center">
+          <Link
+            href={href({ show: state.show + MEAL_LOG_PAGE })}
+            scroll={false}
+            className="text-sm text-amber-300 underline underline-offset-4"
+          >
+            Show more
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

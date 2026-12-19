@@ -3,12 +3,12 @@
 // Server Actions for the meal log (Issue #18). Errors are returned as values,
 // since Next.js hides thrown error messages in production.
 import { revalidatePath } from "next/cache";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { meals, users } from "@/db/schema";
 import { getHouseholdMemberIds } from "@/lib/household";
-import { validateMeal } from "./meals";
+import { daysBetween, validateMeal } from "./meals";
 
 export type LogMealResult = { ok: true } | { ok: false; error: string };
 
@@ -54,6 +54,42 @@ export type MealLogEntry = {
   isMine: boolean;
 };
 
+/** Meals joined to who logged them; callers add the filter and order. */
+function selectMeals() {
+  return db
+    .select({
+      id: meals.id,
+      kind: meals.kind,
+      name: meals.name,
+      eatenOn: meals.eatenOn,
+      userId: meals.userId,
+      userName: users.name,
+      userEmail: users.email,
+    })
+    .from(meals)
+    .innerJoin(users, eq(users.id, meals.userId));
+}
+
+type MealRow = Awaited<ReturnType<typeof selectMeals>>[number];
+
+function toEntry(row: MealRow, userId: string): MealLogEntry {
+  return {
+    id: row.id,
+    kind: row.kind,
+    name: row.name,
+    eatenOn: row.eatenOn,
+    loggedBy:
+      row.userId === userId
+        ? "You"
+        : (row.userName?.split(" ")[0] ?? row.userEmail?.split("@")[0] ?? "Someone"),
+    isMine: row.userId === userId,
+  };
+}
+
+async function viewerIds(userId: string, who: "mine" | "household"): Promise<string[]> {
+  return who === "household" ? getHouseholdMemberIds(userId) : [userId];
+}
+
 /**
  * Meals newest first: the user's own, or ("household") everyone's in their
  * household. Fetches one extra row so the page knows whether there's more.
@@ -67,36 +103,44 @@ export async function getMealLog(
   if (!userId) return { entries: [], hasMore: false };
 
   const safeLimit = Math.min(Math.max(Math.floor(limit) || 0, 1), 1000);
-  const userIds = view === "household" ? await getHouseholdMemberIds(userId) : [userId];
+  const userIds = await viewerIds(userId, view);
 
-  const rows = await db
-    .select({
-      id: meals.id,
-      kind: meals.kind,
-      name: meals.name,
-      eatenOn: meals.eatenOn,
-      userId: meals.userId,
-      userName: users.name,
-      userEmail: users.email,
-    })
-    .from(meals)
-    .innerJoin(users, eq(users.id, meals.userId))
+  const rows = await selectMeals()
     .where(inArray(meals.userId, userIds))
     .orderBy(desc(meals.eatenOn), desc(meals.createdOn))
     .limit(safeLimit + 1);
 
   return {
-    entries: rows.slice(0, safeLimit).map((row) => ({
-      id: row.id,
-      kind: row.kind,
-      name: row.name,
-      eatenOn: row.eatenOn,
-      loggedBy:
-        row.userId === userId
-          ? "You"
-          : (row.userName?.split(" ")[0] ?? row.userEmail?.split("@")[0] ?? "Someone"),
-      isMine: row.userId === userId,
-    })),
+    entries: rows.slice(0, safeLimit).map((row) => toEntry(row, userId)),
     hasMore: rows.length > safeLimit,
   };
+}
+
+// A year is the longest period the views show.
+const MAX_RANGE_DAYS = 366;
+
+/**
+ * Meals eaten from `from` to `to` (inclusive, "YYYY-MM-DD"), oldest first, for
+ * the Day, Week, Month and Year views (Issue #22).
+ */
+export async function getMealsBetween(
+  who: "mine" | "household",
+  from: string,
+  to: string
+): Promise<MealLogEntry[]> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  const span = daysBetween(from, to);
+  if (!userId || span === null || span < 0 || span >= MAX_RANGE_DAYS) return [];
+
+  const rows = await selectMeals()
+    .where(
+      and(
+        inArray(meals.userId, await viewerIds(userId, who)),
+        gte(meals.eatenOn, from),
+        lte(meals.eatenOn, to)
+      )
+    )
+    .orderBy(asc(meals.eatenOn), asc(meals.createdOn));
+  return rows.map((row) => toEntry(row, userId));
 }

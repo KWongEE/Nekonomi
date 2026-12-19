@@ -30,11 +30,31 @@ Existing solutions typically separate recipe discovery from pantry management, f
 - **🪄 Smart Meal Suggestions:** Personalized recipe recommendations based purely on what's currently available in your pantry.
 - **🛒 Intelligent Grocery Lists:** Automatically generate shopping lists based on what's missing for your planned meals.
 - **🔄 Auto-Migration:** Items automatically move to your Pantry when checked off the Grocery List.
+- **🐱 Meal Log:** Log what you cooked or ate out in two taps, then browse it as a list or by day, week, month and year.
 - **📷 Add by Photo:** Snap your shelves, fridge or a grocery receipt and add everything in it to your Pantry at once, even from a computer, by scanning a QR code with your phone.
 
 ---
 
 ## 🆕 Updates
+
+### 🐱 Meal Log, by Day, Week, Month and Year (Issues #18 and #22)
+
+The home page has a **What did you eat?** card with **🍳 I cooked** and **🍜 I ate out**. Each takes an optional name and a date, from today back to 7 days ago. Every meal goes in the **Meal Log** on `/cat`, which the Nekonomi cat will share later (Issue #21).
+
+The log has five views, switched from the top of the page:
+- **List:** every meal, newest first, 30 at a time.
+- **Day:** one day's meals. Tapping a day in any other view opens it here.
+- **Week:** Monday to Sunday in seven columns (a list on phones).
+- **Month:** a calendar with a 🍳 or 🍜 for each meal.
+- **Year:** one square per day, GitHub-style, shaded from green (all home-cooked) through yellow (even) to red (all eaten out).
+
+Arrows move to the previous or next period, **Today** jumps back, and **Mine / Household** works in every view; the household view shows who logged each meal. You can delete only meals you logged. The view and date are in the URL, so a refresh or a bookmark keeps your place.
+
+**How it works**
+- Meals are stored in the `meals` table with `eaten_on` as a plain date (no time), indexed by user and date. Each view loads only the meals in the period it shows.
+- "Today" is your own calendar date, not the server's: a small client component stores your browser's time zone in a `nekonomi-tz` cookie, and the server works out today's date from it. Without the cookie (the very first visit) it uses UTC and refreshes once the cookie is set.
+- When logging, the server accepts your browser's date only within a day of its own clock, so meals can't be logged far in the future or past.
+- The date arithmetic (weeks starting Monday, month grids, leap years, weeks that cross a year) lives in pure functions in `src/app/cat/periods.ts`, with unit tests. Database tests check that you see only your own or your household's meals, never another household's, and that only the person who logged a meal can delete it.
 
 ### 📱 Scan with Your Phone from a Computer (Issue #17)
 
