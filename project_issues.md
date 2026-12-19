@@ -296,3 +296,185 @@ The code in the QR link is the only thing that lets the phone upload, which is t
 
 ### Blocked by
 - Issue #16 (Add Pantry Items by Photo Scan), complete.
+
+---
+
+## Issue #18: Meal Log
+
+### What to build
+The foundation for Cooking Mode, Tasties and the Nekonomi cat (Issues #19–21): a log of the meals people eat. The home page gets two buttons, **I cooked** and **I ate out**, each taking an optional meal name (e.g. "Stir fry", "Ramen") and a date. Meals are stored in a new `meals` table that the later issues add to. A new `/cat` page, where the cat will live in Issue #21, shows the meal log: your own meals by default, with a toggle to see the whole household's.
+
+### Acceptance criteria
+
+**Logging a meal**
+- [ ] The home page has "I cooked" and "I ate out" buttons. Each opens a small form with an optional meal name and a date, defaulting to today and allowing up to 7 days back.
+- [ ] Without a name, the meal is shown as "Home-cooked meal" or "Meal out".
+- [ ] Dates are the user's own calendar date (taken from their browser), so a late dinner isn't logged as tomorrow.
+- [ ] New `meals` table: who logged it, kind (`cooked` or `out` now; Issue #19 adds `recipe`), name, the date eaten, and when it was logged. Kinds and columns are easy to extend.
+
+**The meal log on /cat**
+- [ ] `/cat` (behind sign-in, linked from the home page) lists meals newest first, each showing its date and name.
+- [ ] By default it shows the signed-in user's own meals. A "Household" toggle shows every household member's meals, each with who logged it. A user without a household sees only their own.
+- [ ] A user can delete a meal they logged (e.g. a mistake), but not someone else's.
+- [ ] The log loads in pages (e.g. 30 at a time, with "Show more") so it stays fast as it grows.
+- [ ] Database tests cover: meals are only visible to the user and their household, other households' meals never appear, and only the person who logged a meal can delete it.
+
+### Blocked by
+- None: sign-in and households (Issues #2, #13, #14) are complete.
+
+---
+
+## Issue #19: Cooking Mode and "I Made This"
+
+### What to build
+Let a household mark a recipe as cooked, so the ingredients it used come out of the pantry. The recipe page gets two buttons. **Start cooking** opens Cooking Mode: the recipe's ingredients and instructions, with a multiplier (½×, 1×, 2× or a custom value) that scales every amount, and each amount editable for this cook. **I made this** skips straight to the last step, for logging a meal after the fact. Both end on a review list showing, for each ingredient, the amount used (prefilled, editable) next to what the household's pantry holds. Confirming updates the pantry, offers to add anything that ran out to the grocery list, and logs the meal in the meal log (Issue #18) as kind `recipe`. Cooking Mode never changes the saved recipe.
+
+### Acceptance criteria
+
+**Cooking Mode**
+- [ ] The recipe page has "Start cooking" and "I made this" buttons.
+- [ ] Cooking Mode shows the instructions and every ingredient, with amounts scaled by the chosen multiplier (½×, 1×, 2×, or a custom value from 0.25× to 10×).
+- [ ] Each ingredient's amount can be changed for this cook, including to 0 for an ingredient that wasn't used. Optional ingredients start at 0.
+- [ ] Nothing in Cooking Mode writes to `recipes` or `recipe_ingredients`; leaving the page discards the changes.
+
+**Review and pantry update**
+- [ ] The review list shows each ingredient's amount used next to the household pantry's amount, or "Not in your pantry" (nothing to take out).
+- [ ] When the units are in the same family, the amount is converted and taken out automatically: mass (g, kg, oz, lb), volume (ml, l, tsp, tbsp, cup, fl oz), and identical units (e.g. "can" and "can"). Conversion helpers are pure functions with unit tests.
+- [ ] When the units can't be converted (e.g. "2 cup" of flour against "1 bag"), or the pantry has no quantity, the row asks "All gone / Some left / Unchanged"; "Some left" takes the amount left.
+- [ ] An ingredient that reaches 0 or "All gone" is removed from the pantry, with an "Add to grocery list?" checkbox, unchecked by default.
+- [ ] Confirming applies every pantry change, grocery-list addition and the meal log entry (kind `recipe`, with the recipe, its name at the time and the multiplier) in a single database transaction, scoped to the household (Issue #14), using the pantry's amounts at the moment of confirming.
+- [ ] Afterwards the user sees a summary ("Took 2 cup flour and 3 eggs from the pantry, flour ran out") and the pantry page reflects it.
+- [ ] Database tests cover: amounts are taken from the household's pantry rows (not another household's), a failure part-way leaves nothing changed, and a recipe from another household can't be marked as made.
+
+### Out of scope
+- Skipping ingredients beyond setting their amount to 0, adding ingredients that aren't in the recipe, or saving this cook as a new recipe.
+- A servings field on recipes: scaling is by multiplier.
+
+### Blocked by
+- Issue #18 (Meal Log), for the `meals` table.
+
+---
+
+## Issue #20: Tasties, the Weekly Eating-Out Allowance
+
+### What to build
+Encourage home cooking without punishing eating out. Each person gets a weekly allowance of **Tasties**: meals out they're happy to have, defaulting to 4. The home page shows "This week: 2 of 4 Tasties used", counted from their "I ate out" meals in the meal log (Issue #18). Going over the allowance just shows the count ("5 of 4"); nothing is blocked or penalized.
+
+### Acceptance criteria
+- [ ] Each user has their own Tasties allowance (default 4, adjustable from 0 to 21) on the home page or a small settings area.
+- [ ] Weeks run Monday to Sunday in the user's own time zone, taken from their browser and stored on the user.
+- [ ] The home page shows the signed-in user's Tasties used this week (their `out` meals) out of their allowance. Going over shows the real count (e.g. "5 of 4") with no warning colors, lockout or penalty.
+- [ ] Home-cooked meals (`cooked` and `recipe`) never use a Tastie.
+- [ ] The meal log on `/cat` groups meals by week, with each week's Tasties used.
+- [ ] Unit tests cover the week boundaries (Monday start, time zones, the Sunday-to-Monday change).
+
+### Blocked by
+- Issue #18 (Meal Log).
+
+---
+
+## Issue #21: The Nekonomi Cat
+
+### What to build
+A pixel-art cat that the household shares and feeds by eating. It's a virtual pet that never runs away and is never punished. Every meal in the meal log feeds it: a recipe made in Cooking Mode feeds it that dish, drawn once as a 16×16 pixel sprite by Claude; a quick "I cooked" feeds it a generic dish; eating out feeds it a takeout box. Its **hunger** empties over about 2 days; when it's empty the cat looks hungry and meows at its bowl, and one meal makes it happy again. Its **shape** reflects the household's last 4 weeks: each meal out nudges it chubbier and each home-cooked meal nudges it fitter. Chubby is cute and lazy, fit is energetic and playful, and neither is sad. The cat lives on the home page and at the top of the `/cat` page, above the meal log.
+
+### Acceptance criteria
+
+**The cat**
+- [ ] One cat per household (a user without a household has their own), with a name the household can change (default "Neko").
+- [ ] Hunger is worked out from the last meal time: full right after a meal, empty about 48 hours later. Empty only changes how the cat looks (hungry, meowing at its bowl); nothing is lost.
+- [ ] Shape is worked out from the household's meals in the last 28 days, on a 5-step scale from very fit to very chubby. Every `out` meal counts toward chubby, and every `recipe` or `cooked` meal toward fit. Each step has a friendly label, and none are negative.
+- [ ] Hunger and shape are pure functions with unit tests (including no meals yet, all out, all home, and the 28-day cut-off).
+
+**Pixel art and animation**
+- [ ] The cat is hand-designed pixel art in code, with poses for: idle, playing (fitter shapes), napping (chubbier shapes), hungry at its bowl, and eating. Its body width follows its shape.
+- [ ] The first time a recipe is made (Issue #19), Claude (Haiku, structured output) draws a 16×16 sprite of the dish from its name, with at most 16 colors. The result is validated (size, colors as hex), stored, and reused for every later meal of that recipe. The meal is saved and the cat fed even if drawing fails, in which case a generic dish sprite is used.
+- [ ] Quick "I cooked" meals use a generic dish sprite, and meals out use a takeout-box sprite.
+- [ ] After someone logs a meal, they see the cat eat that sprite. Animations respect "reduce motion" settings, falling back to still frames.
+
+**Where it lives**
+- [ ] The home page shows the animated cat with its hunger and this week's Tasties (Issue #20).
+- [ ] The top of `/cat` shows the cat larger, its name (editable), hunger, shape label, and the last 4 weeks' home-cooked versus eaten-out counts, above the meal log. Each meal in the log shows the sprite the cat ate.
+
+### Out of scope
+- The cat running away, getting ill, or losing progress.
+- Matching up two household members who log the same dish: each log counts.
+
+### Blocked by
+- Issue #18 (Meal Log), Issue #19 (Cooking Mode and "I Made This") and Issue #20 (Tasties).
+
+---
+
+## Issue #22: Meal Log Views: Day, Week, Month and Year
+
+### What to build
+Make the meal log on `/cat` (Issue #18) browsable over time. A switcher moves between four views: **Day** (that day's meals as a list), **Week** (7 columns, Monday to Sunday), **Month** (a calendar grid with a small 🍳 or 🍜 dot per meal) and **Year** (a GitHub-style grid of every day, shaded by home-cooked versus eaten-out meals). Each view has previous/next arrows and a "Today" button. Tapping any day opens its **day detail**: the meals eaten that day and, once the cat exists (Issue #21), the cat's hunger and shape on that day.
+
+### Acceptance criteria
+- [ ] `/cat` has a Day / Week / Month / Year switcher, plus the existing Mine / Household toggle, which applies to every view. The chosen view and period are in the URL, so they survive a refresh and can be bookmarked.
+- [ ] Each view has previous / next arrows and a "Today" button. Weeks start on Monday, and "today" is the user's own calendar date.
+- [ ] Week view: 7 columns with each day's meals. Month view: a calendar grid with one 🍳 (home-cooked) or 🍜 (eaten out) dot per meal. Year view: one square per day, shaded from mostly home-cooked to mostly eaten out, with empty days left blank and a small legend.
+- [ ] Tapping a day in any view opens its day detail: the date, each meal (name, who logged it in household view, delete for your own), and home versus out counts.
+- [ ] Once Issue #21 is built, the day detail also shows the cat's hunger and shape on that day, worked out from the meal log with the same rules as the live cat (no stored snapshots; deleting a meal can change that day's history).
+- [ ] Views load only the meals in the period shown, and stay usable on a phone (Week becomes a vertical list of days on narrow screens).
+- [ ] Date-range helpers (week, month and year boundaries; leap years; weeks crossing a month or year) are pure functions with unit tests.
+- [ ] All views are keyboard and screen-reader usable: each day square or dot has a label such as "Tue, Dec 15: 1 home-cooked, 1 eaten out".
+
+### Blocked by
+- Issue #18 (Meal Log). The cat's state in the day detail also needs Issue #21.
+
+---
+
+## Issue #23: Cuisine for Each Meal
+
+### What to build
+Give every named meal a **cuisine** (Japanese, Italian, Mexican…) so Wrapped (Issue #24) can chart what someone eats. When a meal with a name is logged, Claude (Haiku) picks the cuisine from a fixed list after the response has been sent, so logging stays instant. The cuisine shows next to the meal in the log, and anyone who logged a meal can change it. Unnamed meals are "Unknown".
+
+### Acceptance criteria
+- [ ] Meals get a `cuisine` column, one of a fixed list: Japanese, Chinese, Korean, Thai, Vietnamese, Indian, Middle Eastern, Mediterranean, Italian, French, Mexican, Latin American, American, Other, or Unknown. Empty means not yet worked out.
+- [ ] Logging a named meal saves it straight away; the cuisine is filled in afterwards, using Next.js `after()`, by Claude Haiku with structured output restricted to the list. Unnamed meals are set to Unknown without calling Claude.
+- [ ] If Claude fails, the meal stays saved with an empty cuisine, shown as Unknown, and the error goes to the server log only.
+- [ ] The meal name is sent to Claude as data to classify, never as instructions. Calls are counted against a per-household daily limit (e.g. 100), separate from photo scans.
+- [ ] The meal log shows each meal's cuisine, and the person who logged a meal can change it from a dropdown. A changed cuisine is never overwritten by Claude.
+- [ ] A one-off backfill classifies named meals logged before this issue.
+- [ ] Database tests cover: only the person who logged a meal can change its cuisine, and invalid cuisines are rejected. Claude is faked in tests.
+
+### Blocked by
+- Issue #18 (Meal Log).
+
+---
+
+## Issue #24: Nekonomi Wrapped
+
+### What to build
+A playful year-in-review, in the spirit of Spotify Wrapped. Each person can open their **Wrapped** for any year at any time: during the year it's "your year so far", and after it ends it's final. It's a series of full-screen cards, tapped or swiped through, built from their meal log, with a summary card at the end. Past years stay viewable.
+
+### Acceptance criteria
+
+**Access**
+- [ ] `/cat/wrapped/<year>` shows the signed-in user's own Wrapped for that year, linked from `/cat` ("Your 2026 Wrapped"). During the year it's labeled "so far".
+- [ ] Wrapped is personal: only the signed-in user's own meals, except the cat's journey, which is the household's shared cat.
+- [ ] A year with fewer than 10 logged meals shows a friendly "Not enough meals yet" card instead of thin statistics.
+
+**Cards** (each skipped when there isn't enough data for it)
+- [ ] **Totals:** meals logged, home-cooked versus eaten out, and the share cooked at home.
+- [ ] **Top cuisine**, with a pie chart of all cuisines (Issue #23); Unknown is left out of the chart.
+- [ ] **Favorite home-cooked meal** and **favorite meal out**: the most-logged names (case and spacing ignored), with how many times.
+- [ ] **When you eat out**: the weekday you ate out most ("You mostly ate out on Saturdays"), with a small bar chart of all seven days.
+- [ ] **Longest home-cooking streak**: the most consecutive days with at least one home-cooked meal.
+- [ ] **Best month**: the month with the highest share of home cooking.
+- [ ] **Tasties** (Issue #20): how many weeks you stayed within your allowance.
+- [ ] **The cat's journey** (Issue #21): the cat's shape on January 1 (or when it arrived) next to its shape at the end of the year or today, with a friendly caption.
+- [ ] **A title** based on the year, e.g. "Ramen Royalty" for a Japanese-heavy year or "Home Chef" for mostly home cooking, from a fixed list of fun titles.
+- [ ] **Summary card** with the highlights on one screen.
+
+**Quality**
+- [ ] All statistics are pure functions over a list of meals, with unit tests (ties, empty years, leap years, unnamed meals).
+- [ ] Cards work on a phone, with tap or swipe to move between them and arrow keys on a computer. Animations respect "reduce motion" settings.
+
+### Out of scope
+- Sharing Wrapped as an image or link outside Nekonomi (a possible follow-up).
+- A combined household Wrapped.
+
+### Blocked by
+- Issue #18 (Meal Log) and Issue #23 (Cuisine). The Tasties and cat cards need Issues #20 and #21; Wrapped can ship before them with those cards hidden.

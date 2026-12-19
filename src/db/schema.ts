@@ -11,6 +11,7 @@ import {
   jsonb,
   boolean,
   index,
+  date,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
@@ -142,6 +143,29 @@ export const photoScans = pgTable("photo_scans", {
     .defaultNow()
     .notNull(),
 });
+
+// ─── Meals (Issue #18) ────────────────────────────────────
+// Every meal someone logs: cooked at home or eaten out. Cooking Mode (Issue
+// #19), Tasties (Issue #20) and the cat (Issue #21) all build on this log.
+export type MealKind = "cooked" | "out";
+
+export const meals = pgTable(
+  "meals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 20 }).$type<MealKind>().notNull(),
+    // Optional; shown as "Home-cooked meal" or "Meal out" when empty.
+    name: varchar("name", { length: 100 }),
+    // The user's own calendar date (from their browser), not a UTC timestamp,
+    // so a late dinner isn't logged as tomorrow.
+    eatenOn: date("eaten_on", { mode: "string" }).notNull(),
+    createdOn: timestamp("created_on", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("meals_user_eaten_on_idx").on(t.userId, t.eatenOn)]
+);
 
 // ─── Phone scan handoffs (Issue #17) ──────────────────────
 // A short-lived link between a desktop and a phone: the desktop shows a QR
