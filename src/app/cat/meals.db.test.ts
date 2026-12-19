@@ -11,7 +11,7 @@ vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const { auth } = await import("@/auth");
-const { logMeal, deleteMeal, getMealLog } = await import("./actions");
+const { logMeal, deleteMeal, getMealLog, getMealsBetween } = await import("./actions");
 
 const EMAILS = {
   a: "vitest-meals-a@nekonomi.local", // household 1
@@ -109,6 +109,46 @@ describe("reading the log", () => {
     signInAs(ids.a);
     expect(await getMealLog("mine", 1)).toMatchObject({ hasMore: true });
     expect((await getMealLog("mine", 2)).hasMore).toBe(false);
+  });
+});
+
+describe("meals between two dates (Issue #22)", () => {
+  // Inserted directly, since logging only allows the last 7 days.
+  beforeEach(async () => {
+    await db.insert(meals).values([
+      { userId: ids.a, kind: "cooked", name: "Nov 30", eatenOn: "2026-11-30" },
+      { userId: ids.a, kind: "out", name: "Dec 1", eatenOn: "2026-12-01" },
+      { userId: ids.a, kind: "cooked", name: "Dec 31", eatenOn: "2026-12-31" },
+      { userId: ids.a, kind: "out", name: "Jan 1", eatenOn: "2027-01-01" },
+      { userId: ids.b, kind: "out", name: "B Dec 15", eatenOn: "2026-12-15" },
+      { userId: ids.outsider, kind: "out", name: "Outsider Dec 15", eatenOn: "2026-12-15" },
+    ]);
+  });
+
+  it("includes both end dates, oldest first, and nothing outside them", async () => {
+    signInAs(ids.a);
+    const entries = await getMealsBetween("mine", "2026-12-01", "2026-12-31");
+    expect(entries.map((e) => e.name)).toEqual(["Dec 1", "Dec 31"]);
+  });
+
+  it("adds household members' meals in household view, never other households'", async () => {
+    signInAs(ids.a);
+    const entries = await getMealsBetween("household", "2026-12-01", "2026-12-31");
+    expect(entries.map((e) => [e.name, e.loggedBy])).toEqual([
+      ["Dec 1", "You"],
+      ["B Dec 15", "Blair"],
+      ["Dec 31", "You"],
+    ]);
+  });
+
+  it("returns nothing for signed-out users, bad dates or ranges longer than a year", async () => {
+    signInAs(null);
+    expect(await getMealsBetween("mine", "2026-12-01", "2026-12-31")).toEqual([]);
+    signInAs(ids.a);
+    expect(await getMealsBetween("mine", "2026-12-31", "2026-12-01")).toEqual([]);
+    expect(await getMealsBetween("mine", "2026-02-30", "2026-12-31")).toEqual([]);
+    expect(await getMealsBetween("mine", "2025-01-01", "2026-12-31")).toEqual([]);
+    expect(await getMealsBetween("mine", "2026-01-01", "2026-12-31")).toHaveLength(3);
   });
 });
 
