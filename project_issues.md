@@ -436,7 +436,7 @@ Give every named meal a **cuisine** (Japanese, Italian, Mexican…) so Wrapped (
 - [ ] If Claude fails, the meal stays saved with an empty cuisine, shown as Unknown, and the error goes to the server log only.
 - [ ] The meal name is sent to Claude as data to classify, never as instructions. Calls are counted against a per-household daily limit (e.g. 100), separate from photo scans.
 - [ ] The meal log shows each meal's cuisine, and the person who logged a meal can change it from a dropdown. A changed cuisine is never overwritten by Claude.
-- [ ] A one-off backfill classifies named meals logged before this issue.
+- [ ] Named meals logged before this issue are classified automatically: opening `/cat` tags up to 10 of the viewer's own unclassified meals after the page is sent, within the same daily limit, until none are left.
 - [ ] Database tests cover: only the person who logged a meal can change its cuisine, and invalid cuisines are rejected. Claude is faked in tests.
 
 ### Blocked by

@@ -37,7 +37,7 @@ Existing solutions typically separate recipe discovery from pantry management, f
 
 ## 🆕 Updates
 
-### 🐱 Meal Log, by Day, Week, Month and Year (Issues #18 and #22)
+### 🐱 Meal Log, by Day, Week, Month and Year, with Cuisines (Issues #18, #22 and #23)
 
 The home page has a **What did you eat?** card with **🍳 I cooked** and **🍜 I ate out**. Each takes an optional name and a date, from today back to 7 days ago. Every meal goes in the **Meal Log** on `/cat`, which the Nekonomi cat will share later (Issue #21).
 
@@ -48,12 +48,19 @@ The log has five views, switched from the top of the page:
 - **Month:** a calendar with a 🍳 or 🍜 for each meal.
 - **Year:** one square per day, GitHub-style, shaded from green (all home-cooked) through yellow (even) to red (all eaten out).
 
+Each meal also gets a **cuisine** (Japanese, Italian, Mexican… 15 in all), which Wrapped will chart (Issue #24). Claude fills it in a moment after you log a meal, and you can change it from the dropdown next to any meal you logged (Issue #23).
+
 Arrows move to the previous or next period, **Today** jumps back, and **Mine / Household** works in every view; the household view shows who logged each meal. You can delete only meals you logged. The view and date are in the URL, so a refresh or a bookmark keeps your place.
 
 **How it works**
 - Meals are stored in the `meals` table with `eaten_on` as a plain date (no time), indexed by user and date. Each view loads only the meals in the period it shows.
 - "Today" is your own calendar date, not the server's: a small client component stores your browser's time zone in a `nekonomi-tz` cookie, and the server works out today's date from it. Without the cookie (the very first visit) it uses UTC and refreshes once the cookie is set.
 - When logging, the server accepts your browser's date only within a day of its own clock, so meals can't be logged far in the future or past.
+- **Cuisines:** after a named meal is saved, Next.js `after()` sends its name to Claude Haiku (`src/lib/cuisine-classifier.ts`), using structured output limited to the cuisine list, so logging never waits for it. Unnamed meals are "Unknown" without asking Claude. The name is sent as data to sort, never as instructions.
+  - Each meal is sent at most once: it's claimed with a single `UPDATE … RETURNING` that sets `cuisine_checked_on`, so two requests at once can't both send it, and a failed call isn't retried (the meal just shows Unknown).
+  - A household can send 100 meals a day, counted from `cuisine_checked_on`.
+  - Once you pick a cuisine yourself, `cuisine_by_user` is set and Claude never changes it, even if it was still working when you picked.
+  - Meals logged before cuisines existed are tagged automatically, 10 at a time, after you open `/cat`.
 - The date arithmetic (weeks starting Monday, month grids, leap years, weeks that cross a year) lives in pure functions in `src/app/cat/periods.ts`, with unit tests. Database tests check that you see only your own or your household's meals, never another household's, and that only the person who logged a meal can delete it.
 
 ### 📱 Scan with Your Phone from a Computer (Issue #17)

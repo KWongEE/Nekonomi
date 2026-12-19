@@ -3,11 +3,14 @@
 // Server Actions for the meal log (Issue #18). Errors are returned as values,
 // since Next.js hides thrown error messages in production.
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { meals, users } from "@/db/schema";
 import { getHouseholdMemberIds } from "@/lib/household";
+import { tagMealCuisines } from "@/lib/meal-cuisine";
+import { type Cuisine, isCuisine } from "./cuisines";
 import { daysBetween, validateMeal } from "./meals";
 
 export type LogMealResult = { ok: true } | { ok: false; error: string };
@@ -25,7 +28,16 @@ export async function logMeal(raw: {
   const checked = validateMeal(raw ?? {});
   if (!checked.ok) return checked;
 
-  await db.insert(meals).values({ userId, ...checked.meal });
+  const [meal] = await db
+    .insert(meals)
+    .values({
+      userId,
+      ...checked.meal,
+      // An unnamed meal gives Claude nothing to go on (Issue #23).
+      cuisine: checked.meal.name ? null : "Unknown",
+    })
+    .returning({ id: meals.id });
+  if (checked.meal.name) after(() => tagMealCuisines(userId, [meal.id]));
   revalidatePath("/cat");
   return { ok: true };
 }
@@ -45,11 +57,31 @@ export async function deleteMeal(mealId: string): Promise<{ ok: boolean }> {
   return { ok: deleted.length > 0 };
 }
 
+/**
+ * Change a meal's cuisine (Issue #23). Only the person who logged it can, and
+ * Claude never changes it after that.
+ */
+export async function setMealCuisine(mealId: string, cuisine: string): Promise<{ ok: boolean }> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId || typeof mealId !== "string" || !isCuisine(cuisine)) return { ok: false };
+
+  const updated = await db
+    .update(meals)
+    .set({ cuisine, cuisineByUser: true })
+    .where(and(eq(meals.id, mealId), eq(meals.userId, userId)))
+    .returning({ id: meals.id })
+    .catch(() => []); // a malformed id isn't a valid uuid: nothing to change
+  revalidatePath("/cat");
+  return { ok: updated.length > 0 };
+}
+
 export type MealLogEntry = {
   id: string;
   kind: (typeof meals.$inferSelect)["kind"];
   name: string | null;
   eatenOn: string;
+  cuisine: Cuisine | null;
   loggedBy: string;
   isMine: boolean;
 };
@@ -62,6 +94,7 @@ function selectMeals() {
       kind: meals.kind,
       name: meals.name,
       eatenOn: meals.eatenOn,
+      cuisine: meals.cuisine,
       userId: meals.userId,
       userName: users.name,
       userEmail: users.email,
@@ -78,6 +111,7 @@ function toEntry(row: MealRow, userId: string): MealLogEntry {
     kind: row.kind,
     name: row.name,
     eatenOn: row.eatenOn,
+    cuisine: row.cuisine,
     loggedBy:
       row.userId === userId
         ? "You"
