@@ -182,6 +182,23 @@ export const meals = pgTable(
   (t) => [index("meals_user_eaten_on_idx").on(t.userId, t.eatenOn)]
 );
 
+// ─── Tastie allowances (Issue #20) ────────────────────────
+// How many meals out a person is happy to have each week. One row per change,
+// keyed by the Monday of the week it takes effect from, so past weeks keep the
+// allowance they had. No row before a week means the default (4).
+export const tastieAllowances = pgTable(
+  "tastie_allowances",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    allowance: integer("allowance").notNull(),
+    updatedOn: timestamp("updated_on", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.weekStart] })]
+);
+
 // ─── Phone scan handoffs (Issue #17) ──────────────────────
 // A short-lived link between a desktop and a phone: the desktop shows a QR
 // code with a random code, the phone uploads photos with it, and the detected

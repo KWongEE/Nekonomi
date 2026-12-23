@@ -31,12 +31,21 @@ Existing solutions typically separate recipe discovery from pantry management, f
 - **🛒 Intelligent Grocery Lists:** Automatically generate shopping lists based on what's missing for your planned meals.
 - **🔄 Auto-Migration:** Items automatically move to your Pantry when checked off the Grocery List.
 - **👩‍🍳 Cooking Mode:** Cook from a recipe at any size, then let the pantry update itself with what you used, and log the meal.
+- **🍡 Tasties:** A weekly allowance of meals out you're happy to have, with each week's count on the home page and in the Meal Log. Going over is never penalized.
 - **🐱 Meal Log:** Log what you cooked or ate out in two taps, then browse it as a list or by day, week, month and year.
 - **📷 Add by Photo:** Snap your shelves, fridge or a grocery receipt and add everything in it to your Pantry at once, even from a computer, by scanning a QR code with your phone.
 
 ---
 
 ## 🆕 Updates
+
+### 🍡 Tasties, the Weekly Eating-Out Allowance (Issue #20)
+
+Tasties are the meals out you're happy to have each week, 4 by default. The home page shows **This week: 2 of 4 Tasties used** with a row of 🍡 tokens, and every **I ate out** uses one; home-cooked meals never do. Going over just shows the real count ("5 of 4"), with no warnings and nothing blocked.
+
+- **Change** next to the count sets your allowance (0 to 21). It starts this week; earlier weeks keep the number they had, so a lower allowance in June doesn't rewrite spring.
+- Weeks run Monday to Sunday on your own calendar, using the time zone your browser reports.
+- The Meal Log's List view has a header for each week with its Tasties ("Dec 21 – 27 · 2 of 4 Tasties"), and the Week view shows the same. In Household mode each member's count is listed.
 
 ### 👩‍🍳 Cooking Mode and "I Made This" (Issue #19)
 

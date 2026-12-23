@@ -8,7 +8,8 @@ import { after } from "next/server";
 import { auth } from "@/auth";
 import { HomeLink } from "@/components/HomeLink";
 import { tagMealCuisines } from "@/lib/meal-cuisine";
-import { getMealLog, getMealsBetween } from "./actions";
+import { getWeekTasties } from "@/lib/tasties";
+import { getMealLog, getMealsBetween, type MealLogEntry } from "./actions";
 import { CuisinePicker } from "./CuisinePicker";
 import { DeleteMealButton } from "./DeleteMealButton";
 import { DayView, MonthView, Totals, WeekView, YearView } from "./MealViews";
@@ -25,7 +26,7 @@ import {
   shiftPeriod,
   todayInTimeZone,
 } from "./periods";
-import { TimeZoneSync } from "./TimeZoneSync";
+import { weekStartOf, weekTastiesSummary } from "./tasties";
 
 export const metadata = {
   title: "Meal Log — Nekonomi",
@@ -80,7 +81,6 @@ export default async function CatPage({
 
   return (
     <div className="min-h-screen bg-slate-950 px-4 py-10 text-slate-100">
-      <TimeZoneSync serverTimeZone={timeZone} />
       <div className="mx-auto max-w-2xl space-y-8">
         <HomeLink />
 
@@ -115,20 +115,25 @@ export default async function CatPage({
         </div>
 
         {state.period === "list" ? (
-          <ListView state={state} today={today} href={href} />
+          <ListView state={state} today={today} userId={userId} href={href} />
         ) : (
-          <CalendarView state={state} period={state.period} today={today} href={href} />
+          <CalendarView state={state} period={state.period} today={today} userId={userId} href={href} />
         )}
       </div>
     </div>
   );
 }
 
-type SectionProps = { state: State; today: string; href: (next: Partial<State>) => string };
+type SectionProps = { state: State; today: string; userId: string; href: (next: Partial<State>) => string };
 
-async function CalendarView({ state, period, today, href }: SectionProps & { period: CalendarPeriod }) {
+async function CalendarView({ state, period, today, userId, href }: SectionProps & { period: CalendarPeriod }) {
   const { from, to } = periodRange(period, state.date);
-  const meals = await getMealsBetween(state.who, from, to);
+  const [meals, tasties] = await Promise.all([
+    getMealsBetween(state.who, from, to),
+    // The Week view's title also shows the week's Tasties (Issue #20).
+    period === "week" ? getWeekTasties(userId, state.who, [from]) : null,
+  ]);
+  const weekTasties = tasties?.get(from);
   const View = VIEWS[period];
   const isCurrent = today >= from && today <= to;
   const arrowClass =
@@ -140,6 +145,7 @@ async function CalendarView({ state, period, today, href }: SectionProps & { per
         <div>
           <h2 className="text-sm font-semibold text-slate-200">{periodTitle(period, state.date)}</h2>
           <Totals meals={meals} />
+          {weekTasties && <p className="text-sm text-slate-400">🍡 {weekTastiesSummary(weekTasties)}</p>}
         </div>
         <nav className="flex items-center gap-1" aria-label={`Change ${PERIOD_LABELS[period].toLowerCase()}`}>
           <Link
@@ -174,9 +180,25 @@ async function CalendarView({ state, period, today, href }: SectionProps & { per
   );
 }
 
-/** Every meal, newest first, 30 at a time (Issue #18). */
-async function ListView({ state, today, href }: SectionProps) {
+/** Groups meals (newest first) into their weeks, keeping the order. */
+function groupByWeek(entries: MealLogEntry[]): { week: string; meals: MealLogEntry[] }[] {
+  const groups: { week: string; meals: MealLogEntry[] }[] = [];
+  for (const meal of entries) {
+    const week = weekStartOf(meal.eatenOn);
+    if (groups.at(-1)?.week === week) groups.at(-1)!.meals.push(meal);
+    else groups.push({ week, meals: [meal] });
+  }
+  return groups;
+}
+
+/**
+ * Every meal, newest first, 30 at a time (Issue #18), under a header for each
+ * week with that week's Tasties (Issue #20).
+ */
+async function ListView({ state, today, userId, href }: SectionProps) {
   const { entries, hasMore } = await getMealLog(state.who, state.show);
+  const groups = groupByWeek(entries);
+  const tasties = await getWeekTasties(userId, state.who, groups.map((g) => g.week));
   const currentYear = Number(today.slice(0, 4));
 
   return (
@@ -196,36 +218,56 @@ async function ListView({ state, today, href }: SectionProps) {
           on the home page.
         </p>
       ) : (
-        <ul>
-          {entries.map((meal, i) => {
-            const name = mealDisplayName(meal.kind, meal.name);
-            return (
-              <li
-                key={meal.id}
-                className={`flex items-center gap-4 px-5 py-3 ${i !== 0 ? "border-t border-slate-800/60" : ""}`}
+        groups.map(({ week, meals: weekMeals }, g) => {
+          const people = tasties.get(week);
+          return (
+            <section key={week} aria-label={`Week of ${periodTitle("week", week)}`}>
+              <h3
+                className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-slate-950/40 px-5 py-2 text-xs ${
+                  g !== 0 ? "border-t border-slate-800" : ""
+                }`}
               >
                 <Link
-                  href={href({ period: "day", date: meal.eatenOn })}
+                  href={href({ period: "week", date: week })}
                   prefetch={false}
-                  className="w-20 shrink-0 text-xs text-slate-500 hover:text-slate-300 sm:w-28"
+                  className="font-semibold text-slate-300 hover:text-slate-100"
                 >
-                  {formatMealDate(meal.eatenOn, currentYear)}
+                  {periodTitle("week", week)}
                 </Link>
-                {/* The cuisine sits under the name on phones, beside it on wider screens. */}
-                <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-4">
-                  <span className="text-sm text-slate-100 sm:flex-1">{name}</span>
-                  <CuisinePicker mealId={meal.id} mealName={name} cuisine={meal.cuisine} editable={meal.isMine} />
-                </div>
-                {state.who === "household" && <span className="shrink-0 text-xs text-slate-500">{meal.loggedBy}</span>}
-                {meal.isMine ? (
-                  <DeleteMealButton mealId={meal.id} mealName={name} />
-                ) : (
-                  <span className="w-7" aria-hidden />
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                {people && <span className="text-slate-400">🍡 {weekTastiesSummary(people)}</span>}
+              </h3>
+              <ul>
+                {weekMeals.map((meal) => {
+                  const name = mealDisplayName(meal.kind, meal.name);
+                  return (
+                    <li key={meal.id} className="flex items-center gap-4 border-t border-slate-800/60 px-5 py-3">
+                      <Link
+                        href={href({ period: "day", date: meal.eatenOn })}
+                        prefetch={false}
+                        className="w-20 shrink-0 text-xs text-slate-500 hover:text-slate-300 sm:w-28"
+                      >
+                        {formatMealDate(meal.eatenOn, currentYear)}
+                      </Link>
+                      {/* The cuisine sits under the name on phones, beside it on wider screens. */}
+                      <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-4">
+                        <span className="text-sm text-slate-100 sm:flex-1">{name}</span>
+                        <CuisinePicker mealId={meal.id} mealName={name} cuisine={meal.cuisine} editable={meal.isMine} />
+                      </div>
+                      {state.who === "household" && (
+                        <span className="shrink-0 text-xs text-slate-500">{meal.loggedBy}</span>
+                      )}
+                      {meal.isMine ? (
+                        <DeleteMealButton mealId={meal.id} mealName={name} />
+                      ) : (
+                        <span className="w-7" aria-hidden />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })
       )}
 
       {hasMore && (
