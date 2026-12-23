@@ -34,11 +34,21 @@ Existing solutions typically separate recipe discovery from pantry management, f
 - **🍡 Tasties:** A weekly allowance of meals out you're happy to have, with each week's count on the home page and in the Meal Log. Going over is never penalized.
 - **😺 The Nekonomi Cat:** A pixel-art cat your household shares and feeds by logging meals. Home cooking keeps it sporty; eating out makes it fluffier. It eats a little pixel drawing of each dish, and never runs away.
 - **🐱 Meal Log:** Log what you cooked or ate out in two taps, then browse it as a list or by day, week, month and year.
+- **🎁 Nekonomi Wrapped:** Your year in meals as tap-through cards: favorites, streaks, top cuisine, a title for the year, and how the cat changed.
 - **📷 Add by Photo:** Snap your shelves, fridge or a grocery receipt and add everything in it to your Pantry at once, even from a computer, by scanning a QR code with your phone.
 
 ---
 
 ## 🆕 Updates
+
+### 🎁 Nekonomi Wrapped (Issue #24)
+
+A year in review, in the spirit of Spotify Wrapped, at `/cat/wrapped/<year>`. It's linked from `/cat` (with a picker for past years) and, from December 1 to January 31, from a card on the home page. During the year it's "so far".
+
+- **Cards you tap through like stories:** tap the right side (or press →) for the next card and the left side (or ←) to go back, or swipe on a phone. They never move on by themselves.
+- **What's in it:** totals and your home-cooked share; your top cuisine with a donut chart; your favorite home-cooked meal (its pixel drawing, with the cat eating it) and favorite meal out; the weekday you eat out most, with a bar chart; your longest home-cooking streak; your best month; how many weeks you stayed within your Tasties; and the cat's shape on January 1 next to now.
+- **A title for the year**, from fixed rules: standout habits first ("Streak Master", "Creature of Habit"), then a dominant cuisine ("Ramen Royalty", "Pasta Prodigy"…), then the cat's shape ("Noodle Whisperer", "Proud Bao Parent"), then how much you cooked at home ("Home Chef" to "Takeout Connoisseur").
+- It's your own meals only (the cat's journey uses the household's shared cat). A card without enough data is skipped, and a year with fewer than 10 meals says so instead. With "reduce motion" on, cards change without animation.
 
 ### 🕰️ The Cat's Past State in the Day View (Issue #26)
 
