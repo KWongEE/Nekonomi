@@ -12,8 +12,10 @@ import {
   boolean,
   index,
   date,
+  check,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 // ─── Enums ────────────────────────────────────────────────
 export const ingredientCategoryEnum = pgEnum("ingredient_category", [
@@ -33,6 +35,7 @@ export type IngredientCategory = (typeof ingredientCategoryEnum.enumValues)[numb
 import type { AdapterAccountType } from "next-auth/adapters";
 import type { ScannedItem } from "@/app/pantry/scan";
 import type { Cuisine } from "@/app/cat/cuisines";
+import type { CatCoat } from "@/app/cat/coats";
 
 // ─── Users ────────────────────────────────────────────────
 export const users = pgTable("users", {
@@ -180,6 +183,30 @@ export const meals = pgTable(
     multiplier: numeric("multiplier", { precision: 4, scale: 2 }),
   },
   (t) => [index("meals_user_eaten_on_idx").on(t.userId, t.eatenOn)]
+);
+
+// ─── Cats (Issue #21) ─────────────────────────────────────
+// The Nekonomi cat: one per household, or per user for someone without one.
+// Only its name and coat are stored; hunger and shape are worked out live from
+// meals. A solo user's cat stays here while they're in a household, and is
+// theirs again if they leave.
+
+export const cats = pgTable(
+  "cats",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    householdId: uuid("household_id")
+      .unique()
+      .references(() => households.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 20 }).notNull().default("Neko"),
+    coat: varchar("coat", { length: 20 }).$type<CatCoat>().notNull().default("orange"),
+    createdOn: timestamp("created_on", { withTimezone: true }).defaultNow().notNull(),
+  },
+  // Exactly one owner: a household or a user.
+  (t) => [check("cats_one_owner", sql`(${t.householdId} is null) <> (${t.userId} is null)`)]
 );
 
 // ─── Tastie allowances (Issue #20) ────────────────────────

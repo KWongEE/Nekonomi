@@ -7,6 +7,8 @@ import { TastiesCard } from "./TastiesCard";
 import { TIME_ZONE_COOKIE, todayInTimeZone } from "./cat/periods";
 import { weekStartOf } from "./cat/tasties";
 import { getWeekTasties } from "@/lib/tasties";
+import { getCatView } from "@/lib/cat";
+import { CatCard } from "./cat/CatCard";
 
 export const metadata = {
   title: "Nekonomi",
@@ -36,7 +38,7 @@ const FEATURES = [
     href: "/cat",
     icon: "🐱",
     label: "Meal Log",
-    description: "Everything you've eaten. The Nekonomi cat moves in soon",
+    description: "Everything you've eaten, and the Nekonomi cat",
   },
   {
     href: "/household",
@@ -53,7 +55,12 @@ export default async function Home() {
   // This week's Tasties (Issue #20), on the viewer's own calendar.
   const today = todayInTimeZone((await cookies()).get(TIME_ZONE_COOKIE)?.value);
   const week = weekStartOf(today);
-  const [mine] = (await getWeekTasties(session.user.id, "mine", [week])).get(week) ?? [];
+  const [weeks, cat] = await Promise.all([
+    getWeekTasties(session.user.id, "mine", [week]),
+    // The Nekonomi cat (Issue #21).
+    getCatView(session.user.id, today),
+  ]);
+  const [mine] = weeks.get(week) ?? [];
 
   return (
     <div className="min-h-screen bg-slate-950 px-4 py-10 text-slate-100">
@@ -71,7 +78,10 @@ export default async function Home() {
 
         {/* Log a meal (Issue #18) */}
         <LogMealButtons />
-        {mine && <TastiesCard used={mine.used} allowance={mine.allowance} />}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CatCard cat={cat} />
+          {mine && <TastiesCard used={mine.used} allowance={mine.allowance} />}
+        </div>
 
         {/* Feature links */}
         <div className="flex flex-col gap-4">
