@@ -9,6 +9,10 @@ import { households, meals, users } from "@/db/schema";
 // throwaway vitest-meals-* users that are deleted before and after.
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// Cuisine tagging (Issue #23) is tested in meal-cuisine.db.test.ts; here it's
+// switched off, so these tests never call Claude.
+vi.mock("next/server", () => ({ after: vi.fn() }));
+vi.mock("@/lib/cuisine-classifier", () => ({ MAX_NAMES_PER_CALL: 10, classifyCuisines: vi.fn() }));
 
 const { auth } = await import("@/auth");
 const { logMeal, deleteMeal, getMealLog, getMealsBetween } = await import("./actions");

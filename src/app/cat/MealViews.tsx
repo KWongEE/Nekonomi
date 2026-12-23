@@ -2,6 +2,7 @@
 // components: every day links to its Day view, the day detail.
 import Link from "next/link";
 import type { MealLogEntry } from "./actions";
+import { CuisinePicker } from "./CuisinePicker";
 import { DeleteMealButton } from "./DeleteMealButton";
 import { daysBetween, mealDisplayName } from "./meals";
 import { ScrollToPosition } from "./ScrollToPosition";
@@ -54,11 +55,14 @@ export function DayView({ meals, showWho }: ViewProps) {
             className={`flex items-center gap-4 px-5 py-3 ${i !== 0 ? "border-t border-slate-800/60" : ""}`}
           >
             <span aria-hidden>{KIND_EMOJI[meal.kind]}</span>
-            <span className="flex-1 text-sm text-slate-100">
-              {name}
-              <span className="sr-only">{meal.kind === "out" ? " (eaten out)" : " (home-cooked)"}</span>
-            </span>
-            {showWho && <span className="text-xs text-slate-500">{meal.loggedBy}</span>}
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-4">
+              <span className="text-sm text-slate-100 sm:flex-1">
+                {name}
+                <span className="sr-only">{meal.kind === "out" ? " (eaten out)" : " (home-cooked)"}</span>
+              </span>
+              <CuisinePicker mealId={meal.id} mealName={name} cuisine={meal.cuisine} editable={meal.isMine} />
+            </div>
+            {showWho && <span className="shrink-0 text-xs text-slate-500">{meal.loggedBy}</span>}
             {meal.isMine ? (
               <DeleteMealButton mealId={meal.id} mealName={name} />
             ) : (

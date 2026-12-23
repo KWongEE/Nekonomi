@@ -32,6 +32,7 @@ export const ingredientCategoryEnum = pgEnum("ingredient_category", [
 export type IngredientCategory = (typeof ingredientCategoryEnum.enumValues)[number];
 import type { AdapterAccountType } from "next-auth/adapters";
 import type { ScannedItem } from "@/app/pantry/scan";
+import type { Cuisine } from "@/app/cat/cuisines";
 
 // ─── Users ────────────────────────────────────────────────
 export const users = pgTable("users", {
@@ -163,6 +164,15 @@ export const meals = pgTable(
     // so a late dinner isn't logged as tomorrow.
     eatenOn: date("eaten_on", { mode: "string" }).notNull(),
     createdOn: timestamp("created_on", { withTimezone: true }).defaultNow().notNull(),
+    // Issue #23. Empty until worked out; Claude fills it in after the meal is
+    // logged, and unnamed meals are "Unknown" straight away.
+    cuisine: varchar("cuisine", { length: 20 }).$type<Cuisine>(),
+    // True once the person who logged the meal picks a cuisine themselves;
+    // Claude never overwrites it after that.
+    cuisineByUser: boolean("cuisine_by_user").notNull().default(false),
+    // When Claude was asked. Set before the call, so a failed call isn't
+    // retried, and counted toward the household's daily limit.
+    cuisineCheckedOn: timestamp("cuisine_checked_on", { withTimezone: true }),
   },
   (t) => [index("meals_user_eaten_on_idx").on(t.userId, t.eatenOn)]
 );
