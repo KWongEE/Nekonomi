@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { CatView } from "@/lib/cat";
 import { BowlMeter } from "./BowlMeter";
-import { CatSprite } from "./CatSprite";
+import { EatingCat } from "./EatingCat";
 
 export function CatCard({ cat }: { cat: CatView }) {
   return (
@@ -12,7 +12,8 @@ export function CatCard({ cat }: { cat: CatView }) {
       className="flex items-center gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-4 transition hover:border-amber-400/40 hover:bg-slate-800/50"
     >
       <div className="shrink-0">
-        <CatSprite name={cat.name} coat={cat.coat} shape={cat.shape} level={cat.level} scale={3} />
+        {/* Eats what was just logged on this page (Issue #25). */}
+        <EatingCat name={cat.name} coat={cat.coat} shape={cat.shape} level={cat.level} scale={3} listen />
       </div>
       <div className="min-w-0 space-y-1">
         <p className="font-semibold text-slate-50">{cat.name}</p>

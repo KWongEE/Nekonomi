@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { MealLogEntry } from "./actions";
 import { CuisinePicker } from "./CuisinePicker";
 import { DeleteMealButton } from "./DeleteMealButton";
+import { DishIcon } from "./DishIcon";
+import { mealSprite } from "./sprites";
 import { daysBetween, mealDisplayName } from "./meals";
 import { ScrollToPosition } from "./ScrollToPosition";
 import {
@@ -54,7 +56,8 @@ export function DayView({ meals, showWho }: ViewProps) {
             key={meal.id}
             className={`flex items-center gap-4 px-5 py-3 ${i !== 0 ? "border-t border-slate-800/60" : ""}`}
           >
-            <span aria-hidden>{KIND_EMOJI[meal.kind]}</span>
+            {/* What the cat ate (Issue #25). */}
+            <DishIcon meal={mealSprite(meal.kind, meal.sprite)} />
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-4">
               <span className="text-sm text-slate-100 sm:flex-1">
                 {name}

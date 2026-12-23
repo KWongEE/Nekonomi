@@ -15,6 +15,8 @@ import { CatPanel } from "./CatPanel";
 import { getMealLog, getMealsBetween, type MealLogEntry } from "./actions";
 import { CuisinePicker } from "./CuisinePicker";
 import { DeleteMealButton } from "./DeleteMealButton";
+import { DishIcon } from "./DishIcon";
+import { mealSprite } from "./sprites";
 import { DayView, MonthView, Totals, WeekView, YearView } from "./MealViews";
 import { MEAL_LOG_PAGE, formatMealDate, mealDisplayName } from "./meals";
 import {
@@ -256,6 +258,8 @@ async function ListView({ state, today, userId, href }: SectionProps) {
                       >
                         {formatMealDate(meal.eatenOn, currentYear)}
                       </Link>
+                      {/* What the cat ate (Issue #25). */}
+                      <DishIcon meal={mealSprite(meal.kind, meal.sprite)} />
                       {/* The cuisine sits under the name on phones, beside it on wider screens. */}
                       <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-4">
                         <span className="text-sm text-slate-100 sm:flex-1">{name}</span>

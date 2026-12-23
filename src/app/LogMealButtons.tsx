@@ -6,6 +6,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { MealKind } from "@/db/schema";
 import { logMeal } from "./cat/actions";
+import { announceMealLogged } from "./cat/meal-events";
 import { MEAL_NAME_MAX, dateOptions, localToday, mealDisplayName, type DateOption } from "./cat/meals";
 
 const KIND_LABELS: Record<MealKind, { button: string; placeholder: string }> = {
@@ -45,6 +46,8 @@ export function LogMealButtons() {
         setError(result.error);
         return;
       }
+      // The cat on the home page eats it (Issue #25).
+      announceMealLogged({ kind: result.kind, sprite: result.sprite });
       const when = form.dates.find((d) => d.value === eatenOn)?.label.toLowerCase() ?? eatenOn;
       setNotice(`Logged ${mealDisplayName(form.kind, name.trim() || null)} (${when}).`);
       setForm(null);

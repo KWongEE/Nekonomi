@@ -3,7 +3,7 @@
 import type { CatView } from "@/lib/cat";
 import { BowlMeter } from "./BowlMeter";
 import { CatName, CoatPicker } from "./CatControls";
-import { CatSprite } from "./CatSprite";
+import { EatingCat } from "./EatingCat";
 import { SHAPES } from "./cat-state";
 
 // What each shape is like, Noodle to Bao. None of them is a bad cat.
@@ -19,7 +19,15 @@ export function CatPanel({ cat }: { cat: CatView }) {
   return (
     <div className="flex flex-col items-center gap-5 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:flex-row sm:items-center">
       <div className="shrink-0 rounded-xl bg-slate-950/60 p-2">
-        <CatSprite name={cat.name} coat={cat.coat} shape={cat.shape} level={cat.level} scale={7} />
+        <EatingCat
+          name={cat.name}
+          coat={cat.coat}
+          shape={cat.shape}
+          level={cat.level}
+          scale={7}
+          // Eats the latest meal once, if it was logged in the last few minutes (Issue #25).
+          recentMeal={cat.lastMeal && { ...cat.lastMeal, loggedAt: cat.lastMeal.loggedAt.toISOString() }}
+        />
       </div>
       <div className="w-full space-y-3">
         <CatName name={cat.name} />

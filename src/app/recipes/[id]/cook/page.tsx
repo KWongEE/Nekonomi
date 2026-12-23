@@ -1,7 +1,10 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/auth";
+import { cookies } from "next/headers";
 import { loadCook } from "@/lib/cook";
+import { getCatView } from "@/lib/cat";
+import { TIME_ZONE_COOKIE, todayInTimeZone } from "@/app/cat/periods";
 import { HomeLink } from "@/components/HomeLink";
 import { CookingMode } from "./CookingMode";
 
@@ -21,6 +24,8 @@ export default async function CookPage({
   const { step } = await searchParams;
   const data = await loadCook(session.user.id, id);
   if (!data) notFound();
+  // The cat that eats the dish after confirming (Issue #25).
+  const cat = await getCatView(session.user.id, todayInTimeZone((await cookies()).get(TIME_ZONE_COOKIE)?.value));
 
   return (
     <div className="min-h-screen bg-slate-950 px-4 py-10 text-slate-100">
@@ -43,6 +48,7 @@ export default async function CookPage({
           instructions={data.recipe.instructions}
           ingredients={data.ingredients}
           startAtReview={step === "review"}
+          cat={{ name: cat.name, coat: cat.coat, shape: cat.shape }}
         />
       </div>
     </div>

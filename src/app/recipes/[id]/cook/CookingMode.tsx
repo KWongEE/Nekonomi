@@ -10,6 +10,10 @@ import type { CookIngredient } from "@/lib/cook";
 import { formatQuantity } from "@/lib/units";
 import { dateOptions, localToday } from "@/app/cat/meals";
 import { confirmCook } from "../../cook-actions";
+import { EatingCat } from "@/app/cat/EatingCat";
+import type { CatCoat } from "@/app/cat/coats";
+import type { ShapeStep } from "@/app/cat/cat-state";
+import type { DishSprite } from "@/app/cat/sprites";
 import {
   MULTIPLIER_MAX,
   MULTIPLIER_MIN,
@@ -80,11 +84,14 @@ export function CookingMode({
   instructions,
   ingredients,
   startAtReview,
+  cat,
 }: {
   recipeId: string;
   instructions: string | null;
   ingredients: CookIngredient[];
   startAtReview: boolean;
+  // The household's cat, which eats the dish after confirming (Issue #25).
+  cat: { name: string; coat: CatCoat; shape: ShapeStep };
 }) {
   const router = useRouter();
   useWakeLock();
@@ -103,7 +110,7 @@ export function CookingMode({
   const [eatenOn, setEatenOn] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ summary: string; addedToGrocery: boolean } | null>(null);
+  const [result, setResult] = useState<{ summary: string; addedToGrocery: boolean; sprite: DishSprite | null } | null>(null);
 
   const today = useLocalToday();
   const dates = useMemo(() => (today ? dateOptions(today) : []), [today]);
@@ -174,7 +181,7 @@ export function CookingMode({
         })),
       });
       if (response.ok) {
-        setResult({ summary: response.summary, addedToGrocery: response.addedToGrocery });
+        setResult({ summary: response.summary, addedToGrocery: response.addedToGrocery, sprite: response.sprite });
         setStep("done");
       } else {
         setError(response.error);
@@ -191,10 +198,23 @@ export function CookingMode({
   if (step === "done" && result) {
     return (
       <div className={`${card} space-y-4 p-5`}>
-        <h2 className={heading}>Logged 🍳</h2>
-        <p className="text-sm text-slate-200" role="status">
-          {result.summary}
-        </p>
+        <div className="flex flex-wrap items-center gap-4">
+          {/* Just fed, so Full. It eats the recipe's drawing, or a generic dish while that's being made. */}
+          <EatingCat
+            name={cat.name}
+            coat={cat.coat}
+            shape={cat.shape}
+            level={3}
+            scale={3}
+            eatNow={{ kind: "cooked", sprite: result.sprite }}
+          />
+          <div className="min-w-0 flex-1 space-y-2">
+            <h2 className={heading}>Logged 🍳</h2>
+            <p className="text-sm text-slate-200" role="status">
+              {result.summary}
+            </p>
+          </div>
+        </div>
         <div className="flex flex-wrap gap-3 text-sm">
           <Link href="/pantry" className="rounded-xl bg-slate-800 px-4 py-2 text-slate-200 hover:bg-slate-700">
             Pantry
