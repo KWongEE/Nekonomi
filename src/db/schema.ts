@@ -13,6 +13,7 @@ import {
   index,
   date,
   check,
+  uniqueIndex,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -36,6 +37,7 @@ import type { AdapterAccountType } from "next-auth/adapters";
 import type { ScannedItem } from "@/app/pantry/scan";
 import type { Cuisine } from "@/app/cat/cuisines";
 import type { CatCoat } from "@/app/cat/coats";
+import type { DishSprite } from "@/app/cat/sprites";
 
 // ─── Users ────────────────────────────────────────────────
 export const users = pgTable("users", {
@@ -207,6 +209,27 @@ export const cats = pgTable(
   },
   // Exactly one owner: a household or a user.
   (t) => [check("cats_one_owner", sql`(${t.householdId} is null) <> (${t.userId} is null)`)]
+);
+
+// ─── Dish sprites (Issue #25) ─────────────────────────────
+// Claude's 16×16 drawing of each dish a cat has been fed, keyed by the dish
+// name with case and spacing ignored, so every later meal of that name reuses
+// it. A row is claimed before Claude is asked (status "pending", checked_on
+// set), so each name is sent at most once; a failed drawing isn't retried.
+export const dishSprites = pgTable(
+  "dish_sprites",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    catId: uuid("cat_id")
+      .notNull()
+      .references(() => cats.id, { onDelete: "cascade" }),
+    nameKey: varchar("name_key", { length: 255 }).notNull(),
+    status: varchar("status", { length: 20 }).$type<"pending" | "drawn" | "failed">().notNull().default("pending"),
+    sprite: jsonb("sprite").$type<DishSprite>(),
+    // When Claude was asked; counts toward the household's daily limit.
+    checkedOn: timestamp("checked_on", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("dish_sprites_cat_name_idx").on(t.catId, t.nameKey)]
 );
 
 // ─── Tastie allowances (Issue #20) ────────────────────────

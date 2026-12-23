@@ -13,6 +13,8 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 const pendingAfter: Promise<unknown>[] = [];
 vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => pendingAfter.push(task()) }));
 vi.mock("@/lib/cuisine-classifier", () => ({ MAX_NAMES_PER_CALL: 10, classifyCuisines: vi.fn() }));
+// Dish drawings (Issue #25) run in after() too; never call the real Claude here.
+vi.mock("@/lib/sprite-drawer", () => ({ drawDishSprite: vi.fn(async () => null) }));
 
 const { auth } = await import("@/auth");
 const { classifyCuisines } = await import("@/lib/cuisine-classifier");

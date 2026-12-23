@@ -2,7 +2,7 @@
 // auth() or "use server", so the database tests can call them directly. The
 // cat belongs to the user's household, or to the user while they have none;
 // it's created the first time it's needed.
-import { and, eq, gte, inArray, lte, max } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { cats, meals, users } from "@/db/schema";
 import { getHouseholdMemberIds } from "@/lib/household";
@@ -17,6 +17,7 @@ import {
 } from "@/app/cat/cat-state";
 import type { CatCoat } from "@/app/cat/coats";
 import type { DishSprite } from "@/app/cat/sprites";
+import { spritesForMeals } from "@/lib/sprite-lookup";
 
 export type CatRow = typeof cats.$inferSelect;
 
@@ -61,14 +62,20 @@ export async function getCatView(userId: string, today: string, now: Date = new 
   const [cat, memberIds] = await Promise.all([getOrCreateCat(userId), getHouseholdMemberIds(userId)]);
 
   const [[latest], recent] = await Promise.all([
-    db.select({ at: max(meals.createdOn) }).from(meals).where(inArray(meals.userId, memberIds)),
+    db
+      .select({ kind: meals.kind, name: meals.name, createdOn: meals.createdOn })
+      .from(meals)
+      .where(inArray(meals.userId, memberIds))
+      .orderBy(desc(meals.createdOn))
+      .limit(1),
     db
       .select({ kind: meals.kind, eatenOn: meals.eatenOn })
       .from(meals)
       .where(and(inArray(meals.userId, memberIds), gte(meals.eatenOn, shapeWindowStart(today)), lte(meals.eatenOn, today))),
   ]);
 
-  const lastFedAt = latest?.at ?? null;
+  const lastFedAt = latest?.createdOn ?? null;
+  const [sprite] = latest ? await spritesForMeals(cat.id, [latest]) : [null];
   const { cooked, out } = countShapeWindow(recent, today);
   return {
     id: cat.id,
@@ -79,7 +86,7 @@ export async function getCatView(userId: string, today: string, now: Date = new 
     shape: shapeFromCounts(cooked, out),
     cooked,
     out,
-    lastMeal: null,
+    lastMeal: latest ? { kind: latest.kind, sprite, loggedAt: latest.createdOn } : null,
   };
 }
 

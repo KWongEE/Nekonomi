@@ -8,6 +8,7 @@ import { after } from "next/server";
 import { auth } from "@/auth";
 import { HomeLink } from "@/components/HomeLink";
 import { tagMealCuisines } from "@/lib/meal-cuisine";
+import { drawMissingSprites } from "@/lib/dish-sprites";
 import { getWeekTasties } from "@/lib/tasties";
 import { getCatView } from "@/lib/cat";
 import { CatPanel } from "./CatPanel";
@@ -52,6 +53,8 @@ export default async function CatPage({
   // Fill in cuisines for meals logged before Issue #23, a few at a time,
   // after the page has been sent.
   after(() => tagMealCuisines(userId));
+  // And draw a few older home-cooked dishes the cat has no picture of (Issue #25).
+  after(() => drawMissingSprites(userId));
 
   const timeZone = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
   const today = todayInTimeZone(timeZone);

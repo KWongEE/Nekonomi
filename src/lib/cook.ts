@@ -45,7 +45,7 @@ export type CookInput = {
 
 export type CookResult =
   // sprite: the recipe's drawing, if one is stored already (Issue #25).
-  | { ok: true; mealId: string; summary: string; addedToGrocery: boolean; sprite: DishSprite | null }
+  | { ok: true; mealId: string; mealName: string; summary: string; addedToGrocery: boolean; sprite: DishSprite | null }
   | { ok: false; error: string };
 
 const CHOICES: readonly RowChoice[] = ["gone", "some", "unchanged"];
@@ -239,6 +239,7 @@ export async function recordCook(userId: string, raw: CookInput, serverNow: Date
       return {
         ok: true as const,
         mealId: meal.id,
+        mealName: recipe.name.slice(0, MEAL_NAME_MAX),
         summary: summarizeCook(outcomes),
         addedToGrocery: outcomes.some((o) => o.addedToGrocery),
         sprite: null,
