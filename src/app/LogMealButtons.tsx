@@ -6,28 +6,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { MealKind } from "@/db/schema";
 import { logMeal } from "./cat/actions";
-import { MAX_DAYS_BACK, MEAL_NAME_MAX, addDays, localToday, mealDisplayName } from "./cat/meals";
-
-type DateOption = { value: string; label: string };
-
-/** Today, Yesterday, then weekday names, using the browser's own calendar. */
-function dateOptions(today: string): DateOption[] {
-  return Array.from({ length: MAX_DAYS_BACK + 1 }, (_, daysAgo) => {
-    const value = addDays(today, -daysAgo);
-    const label =
-      daysAgo === 0
-        ? "Today"
-        : daysAgo === 1
-          ? "Yesterday"
-          : new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", {
-              weekday: "long",
-              month: "short",
-              day: "numeric",
-              timeZone: "UTC",
-            });
-    return { value, label };
-  });
-}
+import { MEAL_NAME_MAX, dateOptions, localToday, mealDisplayName, type DateOption } from "./cat/meals";
 
 const KIND_LABELS: Record<MealKind, { button: string; placeholder: string }> = {
   cooked: { button: "🍳 I cooked", placeholder: "What did you make? (optional)" },
