@@ -382,32 +382,35 @@ Encourage home cooking without punishing eating out. Each person gets a weekly a
 ## Issue #21: The Nekonomi Cat
 
 ### What to build
-A pixel-art cat that the household shares and feeds by eating. It's a virtual pet that never runs away and is never punished. Every meal in the meal log feeds it: a recipe made in Cooking Mode feeds it that dish, drawn once as a 16×16 pixel sprite by Claude; a quick "I cooked" feeds it a generic dish; eating out feeds it a takeout box. Its **hunger** empties over about 2 days; when it's empty the cat looks hungry and meows at its bowl, and one meal makes it happy again. Its **shape** reflects the household's last 4 weeks: each meal out nudges it chubbier and each home-cooked meal nudges it fitter. Chubby is cute and lazy, fit is energetic and playful, and neither is sad. The cat lives on the home page and at the top of the `/cat` page, above the meal log.
+A pixel-art cat that the household shares and feeds by eating. It's a virtual pet that never runs away and is never punished. Every meal logged feeds it. Its **hunger** empties over about 2 days from the last meal logged; when it's empty the cat sits by its bowl and meows, and one meal makes it happy again. Its **shape** reflects the household's last 4 weeks: the more meals eaten out, the chubbier; the more cooked at home, the fitter. Chubby is cute and lazy, fit is energetic and playful, and neither is sad. The cat lives on the home page and at the top of the `/cat` page, above the meal log. Claude-drawn dish sprites and eating animations are Issue #25; the cat's past state in the Day view is Issue #26.
 
 ### Acceptance criteria
 
 **The cat**
-- [ ] One cat per household (a user without a household has their own), with a name the household can change (default "Neko").
-- [ ] Hunger is worked out from the last meal time: full right after a meal, empty about 48 hours later. Empty only changes how the cat looks (hungry, meowing at its bowl); nothing is lost.
-- [ ] Shape is worked out from the household's meals in the last 28 days, on a 5-step scale from very fit to very chubby. Every `out` meal counts toward chubby, and every `cooked` meal toward fit. Each step has a friendly label, and none are negative.
-- [ ] Hunger and shape are pure functions with unit tests (including no meals yet, all out, all home, and the 28-day cut-off).
+- [ ] A new `cats` table: one cat per household, or per user for someone without a household. Its name (default "Neko", up to 20 characters) and coat can be changed by anyone who shares it.
+- [ ] Joining a household shares the household's cat. A solo user's own cat waits and comes back, with its name and coat, if they leave. Hunger and shape are always worked out live from meals, so nothing else moves.
+- [ ] Four coats: orange tabby (default), black, grey and calico. The pixel art is drawn once and recolored by palette.
+- [ ] Hunger is worked out from when the household's latest meal was logged (`created_on`), not the date it was eaten, so logging last night's dinner this morning still feeds the cat. Full right after, empty 48 hours later, in four steps: Full, Content, Peckish, Hungry. Empty only changes how the cat looks; nothing is lost.
+- [ ] Shape comes from the household's meals eaten in the last 28 days, by the share eaten out: up to 10% Noodle, up to 25% Breadstick, up to 40% Dumpling, up to 60% Mochi, above that Bao. Fewer than 5 meals in the 28 days stays Dumpling, so one takeout doesn't change a new cat.
+- [ ] Hunger and shape are pure functions with unit tests (including no meals yet, all out, all home, the 5-meal minimum, the thresholds, and the 28-day cut-off).
 
 **Pixel art and animation**
-- [ ] The cat is hand-designed pixel art in code, with poses for: idle, playing (fitter shapes), napping (chubbier shapes), hungry at its bowl, and eating. Its body width follows its shape.
-- [ ] The first time a recipe is made (Issue #19), Claude (Haiku, structured output) draws a 16×16 sprite of the dish from its name, with at most 16 colors. The result is validated (size, colors as hex), stored, and reused for every later meal of that recipe. The meal is saved and the cat fed even if drawing fails, in which case a generic dish sprite is used.
-- [ ] Quick "I cooked" meals use a generic dish sprite, and meals out use a takeout-box sprite.
-- [ ] After someone logs a meal, they see the cat eat that sprite. Animations respect "reduce motion" settings, falling back to still frames.
+- [ ] The cat is hand-designed pixel art in code, drawn as SVG with crisp edges, with poses for idle, playing (Noodle and Breadstick), napping (Mochi and Bao), hungry at its bowl, and eating (used by Issue #25). Its body width follows its shape.
+- [ ] When it isn't hungry, it moves between idle and its shape's pose; when it's hungry, it sits by its bowl and meows.
+- [ ] Hunger shows as a small pixel bowl that empties in four steps, with its word.
+- [ ] Animations respect "reduce motion" settings, falling back to still frames. The cat has a text description for screen readers (e.g. "Neko, a Mochi-shaped orange tabby, napping. Content.").
 
 **Where it lives**
-- [ ] The home page shows the animated cat with its hunger and this week's Tasties (Issue #20).
-- [ ] The top of `/cat` shows the cat larger, its name (editable), hunger, shape label, and the last 4 weeks' home-cooked versus eaten-out counts, above the meal log. Each meal in the log shows the sprite the cat ate.
+- [ ] The home page shows the animated cat with its name and hunger, next to this week's Tasties (Issue #20).
+- [ ] The top of `/cat` shows the cat larger, with its name and coat (editable), hunger, shape label, and the last 4 weeks' home-cooked versus eaten-out counts, above the meal log.
 
 ### Out of scope
 - The cat running away, getting ill, or losing progress.
 - Matching up two household members who log the same dish: each log counts.
+- Dish sprites and eating animations (Issue #25); the past cat in the Day view (Issue #26).
 
 ### Blocked by
-- Issue #18 (Meal Log), Issue #19 (Cooking Mode and "I Made This") and Issue #20 (Tasties).
+- Issue #18 (Meal Log) and Issue #20 (Tasties).
 
 ---
 
@@ -484,3 +487,46 @@ A playful year-in-review, in the spirit of Spotify Wrapped. Each person can open
 
 ### Blocked by
 - Issue #18 (Meal Log) and Issue #23 (Cuisine). The Tasties and cat cards need Issues #20 and #21; Wrapped can ship before them with those cards hidden.
+
+---
+
+## Issue #25: Dish Sprites and Eating Animations
+
+### What to build
+Make feeding the cat visible. Claude draws a 16×16 pixel sprite of each dish the household cooks, once, and the cat eats that sprite whenever the dish is logged. Recipes made in Cooking Mode (Issue #19) and named "I cooked" meals both get drawings; unnamed home meals get a generic dish, and meals out a takeout box. Each meal in the log shows the sprite the cat ate.
+
+### Acceptance criteria
+- [ ] Claude (Haiku, structured output) draws a 16×16 sprite from the dish's name, with at most 16 colors. The result is validated (16 rows of 16, colors as hex) and stored per cat (Issue #21), keyed by the dish name with case and spacing ignored, so a recipe and a quick meal of the same name share one drawing, and it's reused for every later meal of that name.
+- [ ] Drawing runs after the response is sent (Next.js `after()`), so logging never waits. The meal is saved and the cat fed even if drawing fails; then the generic dish is used.
+- [ ] Each name is sent to Claude at most once: a failed or invalid drawing isn't retried, and there's no redraw. Up to 20 drawings per household per rolling 24 hours. Names are sent as data with an instruction that they're never instructions.
+- [ ] Meals logged before this issue get drawings a few at a time when `/cat` is opened, after the page is sent, within the daily limit (like the cuisine backfill, Issue #23).
+- [ ] Unnamed "I cooked" meals use a hand-drawn generic dish sprite, and meals out a takeout box.
+- [ ] The cat plays its eating pose with the sprite: on the home page right after logging a meal, next to Cooking Mode's summary after confirming, and once at the top of `/cat` when the last meal was logged in the past few minutes. While a drawing is still being made, it eats the generic dish.
+- [ ] Each meal in the meal log (List and Day views) shows the sprite the cat ate.
+- [ ] Unit tests for validation; database tests with Claude faked for the cache, the one-attempt rule, the daily limit and the backfill.
+
+### Out of scope
+- Redrawing or editing a sprite.
+
+### Blocked by
+- Issue #21 (The Nekonomi Cat).
+
+---
+
+## Issue #26: The Cat's Past State in the Day View
+
+### What to build
+Show, in the meal log's Day view (Issue #22), how the cat looked at the end of that day: its shape from the 28 days before, and its hunger at midnight, with the sprites of what it ate that day.
+
+### Acceptance criteria
+- [ ] The Day view shows the cat as it was at the end of that day, in the viewer's time zone: shape from the household's meals in the 28 days up to that day, hunger from the latest meal logged before midnight, and a line like "Fed 3 times".
+- [ ] It uses the same pure hunger and shape functions as the live cat (Issue #21), given a point in time, with unit tests for past days.
+- [ ] Days before the household's first meal show a friendly empty state instead of a cat.
+- [ ] Future days show no cat.
+
+### Out of scope
+- Past names or coats: the cat is shown with its current name and coat.
+
+### Blocked by
+- Issue #21 (The Nekonomi Cat) and Issue #25 (sprites in the log).
+

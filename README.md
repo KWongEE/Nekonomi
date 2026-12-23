@@ -32,12 +32,22 @@ Existing solutions typically separate recipe discovery from pantry management, f
 - **🔄 Auto-Migration:** Items automatically move to your Pantry when checked off the Grocery List.
 - **👩‍🍳 Cooking Mode:** Cook from a recipe at any size, then let the pantry update itself with what you used, and log the meal.
 - **🍡 Tasties:** A weekly allowance of meals out you're happy to have, with each week's count on the home page and in the Meal Log. Going over is never penalized.
+- **😺 The Nekonomi Cat:** A pixel-art cat your household shares and feeds by logging meals. Home cooking keeps it sporty; eating out makes it fluffier. It never runs away.
 - **🐱 Meal Log:** Log what you cooked or ate out in two taps, then browse it as a list or by day, week, month and year.
 - **📷 Add by Photo:** Snap your shelves, fridge or a grocery receipt and add everything in it to your Pantry at once, even from a computer, by scanning a QR code with your phone.
 
 ---
 
 ## 🆕 Updates
+
+### 😺 The Nekonomi Cat (Issue #21)
+
+Every household shares one pixel-art cat (someone without a household has their own), named **Neko** until you rename it, in an orange tabby, black, grey or calico coat. It lives on the home page and, larger, at the top of `/cat`.
+
+- **Hunger:** every meal anyone in the household logs fills its bowl. Over the next 2 days it goes Full → Content → Peckish → Hungry, and a hungry cat sits by its empty bowl and meows. Nothing bad happens; one meal makes it happy again.
+- **Shape:** the share of the household's meals eaten out in the last 4 weeks sets one of five shapes: **Noodle**, **Breadstick**, **Dumpling**, **Mochi** or **Bao**. Fitter cats play with yarn; rounder cats nap. With fewer than 5 meals it stays a Dumpling.
+- The art is drawn in code from simple shapes, so the body widens with its shape and every coat is a palette swap. With "reduce motion" on, it shows a still frame.
+- If you join a household you share its cat; your own cat waits, name and coat kept, in case you leave.
 
 ### 🍡 Tasties, the Weekly Eating-Out Allowance (Issue #20)
 

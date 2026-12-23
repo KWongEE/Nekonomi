@@ -9,6 +9,8 @@ import { auth } from "@/auth";
 import { HomeLink } from "@/components/HomeLink";
 import { tagMealCuisines } from "@/lib/meal-cuisine";
 import { getWeekTasties } from "@/lib/tasties";
+import { getCatView } from "@/lib/cat";
+import { CatPanel } from "./CatPanel";
 import { getMealLog, getMealsBetween, type MealLogEntry } from "./actions";
 import { CuisinePicker } from "./CuisinePicker";
 import { DeleteMealButton } from "./DeleteMealButton";
@@ -53,6 +55,7 @@ export default async function CatPage({
 
   const timeZone = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
   const today = todayInTimeZone(timeZone);
+  const cat = await getCatView(userId, today);
   const params = await searchParams;
   const state: State = {
     who: params.who === "household" ? "household" : "mine",
@@ -85,11 +88,13 @@ export default async function CatPage({
         <HomeLink />
 
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-50">🐱 Meal Log</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-50">🐱 {cat.name} and the Meal Log</h1>
           <p className="mt-1 text-sm text-slate-400">
-            Every meal you log, cooked at home or eaten out. The Nekonomi cat moves in here soon.
+            Every meal you log feeds {cat.name}. Cook at home and they stay sporty; eat out and they get fluffier.
           </p>
         </div>
+
+        <CatPanel cat={cat} />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav className="flex flex-wrap gap-1" aria-label="View">

@@ -12,6 +12,7 @@ import { meals, users } from "@/db/schema";
 import { getHouseholdMemberIds } from "@/lib/household";
 import { tagMealCuisines } from "@/lib/meal-cuisine";
 import { saveTastieAllowance } from "@/lib/tasties";
+import { renameCat, setCatCoat } from "@/lib/cat";
 import { type Cuisine, isCuisine } from "./cuisines";
 import { daysBetween, validateMeal } from "./meals";
 import { TIME_ZONE_COOKIE, todayInTimeZone } from "./periods";
@@ -196,6 +197,32 @@ export async function setTastieAllowance(allowance: unknown): Promise<{ ok: bool
 
   const today = todayInTimeZone((await cookies()).get(TIME_ZONE_COOKIE)?.value);
   const ok = await saveTastieAllowance(userId, today, allowance);
+  if (ok) {
+    revalidatePath("/");
+    revalidatePath("/cat");
+  }
+  return { ok };
+}
+
+/** Rename the household's cat (Issue #21). Anyone who shares it can. */
+export async function setCatName(name: unknown): Promise<{ ok: boolean }> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return { ok: false };
+  const ok = await renameCat(userId, name);
+  if (ok) {
+    revalidatePath("/");
+    revalidatePath("/cat");
+  }
+  return { ok };
+}
+
+/** Change the household's cat's coat (Issue #21). */
+export async function changeCatCoat(coat: unknown): Promise<{ ok: boolean }> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return { ok: false };
+  const ok = await setCatCoat(userId, coat);
   if (ok) {
     revalidatePath("/");
     revalidatePath("/cat");

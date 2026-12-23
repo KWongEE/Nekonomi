@@ -21,6 +21,7 @@ function revalidateHouseholdScopedPaths() {
   revalidatePath("/pantry");
   revalidatePath("/recipes");
   revalidatePath("/grocery");
+  revalidatePath("/cat"); // the shared cat and meal log (Issues #18, #21)
   revalidatePath("/");
 }
 
