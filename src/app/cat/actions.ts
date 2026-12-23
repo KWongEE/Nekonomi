@@ -12,12 +12,18 @@ import { meals, users } from "@/db/schema";
 import { getHouseholdMemberIds } from "@/lib/household";
 import { tagMealCuisines } from "@/lib/meal-cuisine";
 import { saveTastieAllowance } from "@/lib/tasties";
-import { renameCat, setCatCoat } from "@/lib/cat";
+import { getOrCreateCat, renameCat, setCatCoat } from "@/lib/cat";
+import { drawMissingSprites, spritesForMeals } from "@/lib/dish-sprites";
 import { type Cuisine, isCuisine } from "./cuisines";
+import type { DishSprite } from "./sprites";
 import { daysBetween, validateMeal } from "./meals";
 import { TIME_ZONE_COOKIE, todayInTimeZone } from "./periods";
 
-export type LogMealResult = { ok: true } | { ok: false; error: string };
+// The sprite the cat eats is the dish's drawing if one is stored already
+// (Issue #25); a new name's drawing is made after the response, so it's null.
+export type LogMealResult =
+  | { ok: true; kind: "cooked" | "out"; sprite: DishSprite | null }
+  | { ok: false; error: string };
 
 export async function logMeal(raw: {
   kind: unknown;
@@ -42,9 +48,17 @@ export async function logMeal(raw: {
     })
     .returning({ id: meals.id });
   if (checked.meal.name) after(() => tagMealCuisines(userId, [meal.id]));
+  // The dish's drawing, if the cat has one; otherwise Claude draws it after
+  // the response (Issue #25), and this time the cat eats a generic dish.
+  const cat = await getOrCreateCat(userId);
+  const [sprite] = await spritesForMeals(cat.id, [checked.meal]);
+  if (checked.meal.kind === "cooked" && checked.meal.name && !sprite) {
+    const name = checked.meal.name;
+    after(() => drawMissingSprites(userId, [name]));
+  }
   revalidatePath("/cat");
   revalidatePath("/"); // this week's Tasties (Issue #20)
-  return { ok: true };
+  return { ok: true, kind: checked.meal.kind, sprite };
 }
 
 /** Delete a meal. Only the person who logged it can. */
@@ -88,6 +102,8 @@ export type MealLogEntry = {
   name: string | null;
   eatenOn: string;
   cuisine: Cuisine | null;
+  // The dish's drawing (Issue #25), or null for a generic dish / takeout box.
+  sprite: DishSprite | null;
   loggedBy: string;
   isMine: boolean;
 };
@@ -118,12 +134,21 @@ function toEntry(row: MealRow, userId: string): MealLogEntry {
     name: row.name,
     eatenOn: row.eatenOn,
     cuisine: row.cuisine,
+    sprite: null, // filled in by withSprites()
     loggedBy:
       row.userId === userId
         ? "You"
         : (row.userName?.split(" ")[0] ?? row.userEmail?.split("@")[0] ?? "Someone"),
     isMine: row.userId === userId,
   };
+}
+
+/** Fills in the drawing the viewer's cat has of each meal's dish (Issue #25). */
+async function withSprites(userId: string, entries: MealLogEntry[]): Promise<MealLogEntry[]> {
+  if (entries.length === 0) return entries;
+  const cat = await getOrCreateCat(userId);
+  const sprites = await spritesForMeals(cat.id, entries);
+  return entries.map((entry, i) => ({ ...entry, sprite: sprites[i] }));
 }
 
 async function viewerIds(userId: string, who: "mine" | "household"): Promise<string[]> {
@@ -151,7 +176,7 @@ export async function getMealLog(
     .limit(safeLimit + 1);
 
   return {
-    entries: rows.slice(0, safeLimit).map((row) => toEntry(row, userId)),
+    entries: await withSprites(userId, rows.slice(0, safeLimit).map((row) => toEntry(row, userId))),
     hasMore: rows.length > safeLimit,
   };
 }
@@ -182,7 +207,7 @@ export async function getMealsBetween(
       )
     )
     .orderBy(asc(meals.eatenOn), asc(meals.createdOn));
-  return rows.map((row) => toEntry(row, userId));
+  return withSprites(userId, rows.map((row) => toEntry(row, userId)));
 }
 
 /**

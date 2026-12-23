@@ -8,12 +8,15 @@ import { after } from "next/server";
 import { auth } from "@/auth";
 import { HomeLink } from "@/components/HomeLink";
 import { tagMealCuisines } from "@/lib/meal-cuisine";
+import { drawMissingSprites } from "@/lib/dish-sprites";
 import { getWeekTasties } from "@/lib/tasties";
 import { getCatView } from "@/lib/cat";
 import { CatPanel } from "./CatPanel";
 import { getMealLog, getMealsBetween, type MealLogEntry } from "./actions";
 import { CuisinePicker } from "./CuisinePicker";
 import { DeleteMealButton } from "./DeleteMealButton";
+import { DishIcon } from "./DishIcon";
+import { mealSprite } from "./sprites";
 import { DayView, MonthView, Totals, WeekView, YearView } from "./MealViews";
 import { MEAL_LOG_PAGE, formatMealDate, mealDisplayName } from "./meals";
 import {
@@ -52,6 +55,8 @@ export default async function CatPage({
   // Fill in cuisines for meals logged before Issue #23, a few at a time,
   // after the page has been sent.
   after(() => tagMealCuisines(userId));
+  // And draw a few older home-cooked dishes the cat has no picture of (Issue #25).
+  after(() => drawMissingSprites(userId));
 
   const timeZone = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
   const today = todayInTimeZone(timeZone);
@@ -253,6 +258,8 @@ async function ListView({ state, today, userId, href }: SectionProps) {
                       >
                         {formatMealDate(meal.eatenOn, currentYear)}
                       </Link>
+                      {/* What the cat ate (Issue #25). */}
+                      <DishIcon meal={mealSprite(meal.kind, meal.sprite)} />
                       {/* The cuisine sits under the name on phones, beside it on wider screens. */}
                       <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-4">
                         <span className="text-sm text-slate-100 sm:flex-1">{name}</span>

@@ -32,13 +32,22 @@ Existing solutions typically separate recipe discovery from pantry management, f
 - **🔄 Auto-Migration:** Items automatically move to your Pantry when checked off the Grocery List.
 - **👩‍🍳 Cooking Mode:** Cook from a recipe at any size, then let the pantry update itself with what you used, and log the meal.
 - **🍡 Tasties:** A weekly allowance of meals out you're happy to have, with each week's count on the home page and in the Meal Log. Going over is never penalized.
-- **😺 The Nekonomi Cat:** A pixel-art cat your household shares and feeds by logging meals. Home cooking keeps it sporty; eating out makes it fluffier. It never runs away.
+- **😺 The Nekonomi Cat:** A pixel-art cat your household shares and feeds by logging meals. Home cooking keeps it sporty; eating out makes it fluffier. It eats a little pixel drawing of each dish, and never runs away.
 - **🐱 Meal Log:** Log what you cooked or ate out in two taps, then browse it as a list or by day, week, month and year.
 - **📷 Add by Photo:** Snap your shelves, fridge or a grocery receipt and add everything in it to your Pantry at once, even from a computer, by scanning a QR code with your phone.
 
 ---
 
 ## 🆕 Updates
+
+### 🍝 Dish Sprites and Eating Animations (Issue #25)
+
+The cat now eats what you ate. The first time a home-cooked meal with a name is logged (or cooked in Cooking Mode), Claude draws that dish as a tiny 16×16 pixel sprite, and the household's cat keeps it: every later "Pad Thai", "pad thai" or " PAD  THAI " reuses the same drawing.
+
+- **Eating:** right after you log a meal on the home page, the cat eats it there; after "I made this" it eats beside the Cooking Mode summary; and `/cat` plays the meal once if it was logged in the last few minutes. With "reduce motion" on, you see a still frame instead.
+- **Fallbacks:** meals out are a takeout box, unnamed home meals a generic dish, and while a new drawing is still being made the cat eats the generic dish.
+- **In the log:** each meal in the List and Day views shows its sprite.
+- **Limits:** drawing happens after the page responds, each dish name is sent to Claude at most once (a failed drawing isn't retried), and a household can have at most 20 drawings in any 24 hours. Opening `/cat` draws up to 3 older dishes from before this update.
 
 ### 😺 The Nekonomi Cat (Issue #21)
 
