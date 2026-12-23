@@ -1,7 +1,12 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { LogMealButtons } from "./LogMealButtons";
+import { TastiesCard } from "./TastiesCard";
+import { TIME_ZONE_COOKIE, todayInTimeZone } from "./cat/periods";
+import { weekStartOf } from "./cat/tasties";
+import { getWeekTasties } from "@/lib/tasties";
 
 export const metadata = {
   title: "Nekonomi",
@@ -43,7 +48,12 @@ const FEATURES = [
 
 export default async function Home() {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user?.id) redirect("/login");
+
+  // This week's Tasties (Issue #20), on the viewer's own calendar.
+  const today = todayInTimeZone((await cookies()).get(TIME_ZONE_COOKIE)?.value);
+  const week = weekStartOf(today);
+  const [mine] = (await getWeekTasties(session.user.id, "mine", [week])).get(week) ?? [];
 
   return (
     <div className="min-h-screen bg-slate-950 px-4 py-10 text-slate-100">
@@ -61,6 +71,7 @@ export default async function Home() {
 
         {/* Log a meal (Issue #18) */}
         <LogMealButtons />
+        {mine && <TastiesCard used={mine.used} allowance={mine.allowance} />}
 
         {/* Feature links */}
         <div className="flex flex-col gap-4">

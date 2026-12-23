@@ -3,6 +3,7 @@
 // Server Actions for the meal log (Issue #18). Errors are returned as values,
 // since Next.js hides thrown error messages in production.
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { after } from "next/server";
 import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { auth } from "@/auth";
@@ -10,8 +11,10 @@ import { db } from "@/db";
 import { meals, users } from "@/db/schema";
 import { getHouseholdMemberIds } from "@/lib/household";
 import { tagMealCuisines } from "@/lib/meal-cuisine";
+import { saveTastieAllowance } from "@/lib/tasties";
 import { type Cuisine, isCuisine } from "./cuisines";
 import { daysBetween, validateMeal } from "./meals";
+import { TIME_ZONE_COOKIE, todayInTimeZone } from "./periods";
 
 export type LogMealResult = { ok: true } | { ok: false; error: string };
 
@@ -39,6 +42,7 @@ export async function logMeal(raw: {
     .returning({ id: meals.id });
   if (checked.meal.name) after(() => tagMealCuisines(userId, [meal.id]));
   revalidatePath("/cat");
+  revalidatePath("/"); // this week's Tasties (Issue #20)
   return { ok: true };
 }
 
@@ -54,6 +58,7 @@ export async function deleteMeal(mealId: string): Promise<{ ok: boolean }> {
     .returning({ id: meals.id })
     .catch(() => []); // a malformed id isn't a valid uuid: nothing to delete
   revalidatePath("/cat");
+  revalidatePath("/");
   return { ok: deleted.length > 0 };
 }
 
@@ -177,4 +182,23 @@ export async function getMealsBetween(
     )
     .orderBy(asc(meals.eatenOn), asc(meals.createdOn));
   return rows.map((row) => toEntry(row, userId));
+}
+
+/**
+ * Change the signed-in user's Tasties allowance (Issue #20), from this week
+ * on. "This week" is worked out from their time-zone cookie, not sent by the
+ * browser.
+ */
+export async function setTastieAllowance(allowance: unknown): Promise<{ ok: boolean }> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return { ok: false };
+
+  const today = todayInTimeZone((await cookies()).get(TIME_ZONE_COOKIE)?.value);
+  const ok = await saveTastieAllowance(userId, today, allowance);
+  if (ok) {
+    revalidatePath("/");
+    revalidatePath("/cat");
+  }
+  return { ok };
 }

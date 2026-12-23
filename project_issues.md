@@ -366,11 +366,12 @@ Let a household mark a recipe as cooked, so the ingredients it used come out of 
 Encourage home cooking without punishing eating out. Each person gets a weekly allowance of **Tasties**: meals out they're happy to have, defaulting to 4. The home page shows "This week: 2 of 4 Tasties used", counted from their "I ate out" meals in the meal log (Issue #18). Going over the allowance just shows the count ("5 of 4"); nothing is blocked or penalized.
 
 ### Acceptance criteria
-- [ ] Each user has their own Tasties allowance (default 4, adjustable from 0 to 21) on the home page or a small settings area.
-- [ ] Weeks run Monday to Sunday in the user's own time zone, taken from their browser and stored on the user.
-- [ ] The home page shows the signed-in user's Tasties used this week (their `out` meals) out of their allowance. Going over shows the real count (e.g. "5 of 4") with no warning colors, lockout or penalty.
+- [ ] Each user has their own Tasties allowance (default 4, adjustable from 0 to 21), changed inline on the home page: a "Change" link next to the count opens a number picker.
+- [ ] Allowances keep a history in a new `tastie_allowances` table (user, the Monday of the week it takes effect, allowance; one row per user per week). A change takes effect from the current week; earlier weeks keep the allowance they had, and a second change in the same week replaces the first. A week with no row before it uses the default 4. Wrapped (Issue #24) judges each past week by its own allowance.
+- [ ] Weeks run Monday to Sunday in the user's own time zone, from the browser's time-zone cookie that the meal log already uses (Issue #22). The cookie sync moves from `/cat` to the shared layout so the home page has it too. A meal counts in the week of the date it was eaten.
+- [ ] The home page shows "This week: 2 of 4 Tasties used" with a row of 🍡 tokens, used ones filled and unused ones a dimmed outline. Going over shows the real count (e.g. "5 of 4") and extra filled tokens in the same neutral style, with no warning colors, lockout or penalty.
 - [ ] Home-cooked meals (`cooked`) never use a Tastie.
-- [ ] The meal log on `/cat` groups meals by week, with each week's Tasties used.
+- [ ] The meal log on `/cat` groups the List view by week, with a header per week ("Dec 21 – 27 · 2 of 4 Tasties"), and the Week view's title shows the same count. In Household mode the headers show each member's count ("Alex 2 of 4 · Blair 1 of 3").
 - [ ] Unit tests cover the week boundaries (Monday start, time zones, the Sunday-to-Monday change).
 
 ### Blocked by
