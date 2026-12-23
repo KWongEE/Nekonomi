@@ -37,6 +37,7 @@ export function CatSprite({
   pose: fixedPose,
   eating,
   onDoneEating,
+  still = false,
 }: {
   name: string;
   coat: CatCoat;
@@ -49,8 +50,10 @@ export function CatSprite({
   // Eat this dish once (Issue #25), then call onDoneEating. A new id eats again.
   eating?: { meal: MealSprite; id: string } | null;
   onDoneEating?: () => void;
+  // A snapshot, such as a past day's cat (Issue #26): one still frame.
+  still?: boolean;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion() || still;
   const resting = fixedPose ?? restingPose(level, shape);
   const [state, setState] = useState<{ pose: Pose; frame: number }>({ pose: resting, frame: 0 });
 

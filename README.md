@@ -40,6 +40,10 @@ Existing solutions typically separate recipe discovery from pantry management, f
 
 ## 🆕 Updates
 
+### 🕰️ The Cat's Past State in the Day View (Issue #26)
+
+The Meal Log's **Day** view now shows the cat as it was at the end of that day: its shape from the household's meals in the 28 days up to then, its hunger at midnight (in your own time zone, daylight-saving days included), and how many times it was fed that day. Past days show a still snapshot; today shows the cat as it is now. Days before your household's first meal say the cat hadn't moved in yet, and future days show no cat.
+
 ### 🍝 Dish Sprites and Eating Animations (Issue #25)
 
 The cat now eats what you ate. The first time a home-cooked meal with a name is logged (or cooked in Cooking Mode), Claude draws that dish as a tiny 16×16 pixel sprite, and the household's cat keeps it: every later "Pad Thai", "pad thai" or " PAD  THAI " reuses the same drawing.
