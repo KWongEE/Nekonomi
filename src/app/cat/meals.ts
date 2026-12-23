@@ -43,6 +43,27 @@ export function localToday(now: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+export type DateOption = { value: string; label: string };
+
+/** Today, Yesterday, then weekday names, using the browser's own calendar. */
+export function dateOptions(today: string): DateOption[] {
+  return Array.from({ length: MAX_DAYS_BACK + 1 }, (_, daysAgo) => {
+    const value = addDays(today, -daysAgo);
+    const label =
+      daysAgo === 0
+        ? "Today"
+        : daysAgo === 1
+          ? "Yesterday"
+          : new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", {
+              weekday: "long",
+              month: "short",
+              day: "numeric",
+              timeZone: "UTC",
+            });
+    return { value, label };
+  });
+}
+
 export type MealInput = { kind: MealKind; name: string | null; eatenOn: string };
 
 /**

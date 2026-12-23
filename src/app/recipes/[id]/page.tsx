@@ -112,6 +112,21 @@ export default async function RecipeDetailPage({
           </div>
         )}
 
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link
+            href={`/recipes/${recipe.id}/cook`}
+            className="rounded-xl bg-amber-400 px-6 py-3 text-center text-sm font-semibold text-slate-900 transition hover:bg-amber-300 active:scale-95"
+          >
+            👩‍🍳 Start cooking
+          </Link>
+          <Link
+            href={`/recipes/${recipe.id}/cook?step=review`}
+            className="rounded-xl bg-slate-800 px-6 py-3 text-center text-sm font-semibold text-slate-100 transition hover:bg-slate-700 active:scale-95"
+          >
+            ✅ I made this
+          </Link>
+        </div>
+
         <PlanMealButton recipeId={recipe.id} />
       </div>
     </div>

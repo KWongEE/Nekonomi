@@ -310,7 +310,7 @@ The foundation for Cooking Mode, Tasties and the Nekonomi cat (Issues #19–21):
 - [ ] The home page has "I cooked" and "I ate out" buttons. Each opens a small form with an optional meal name and a date, defaulting to today and allowing up to 7 days back.
 - [ ] Without a name, the meal is shown as "Home-cooked meal" or "Meal out".
 - [ ] Dates are the user's own calendar date (taken from their browser), so a late dinner isn't logged as tomorrow.
-- [ ] New `meals` table: who logged it, kind (`cooked` or `out` now; Issue #19 adds `recipe`), name, the date eaten, and when it was logged. Kinds and columns are easy to extend.
+- [ ] New `meals` table: who logged it, kind (`cooked` or `out`; Issue #19 links `cooked` meals to the recipe they came from), name, the date eaten, and when it was logged. Kinds and columns are easy to extend.
 
 **The meal log on /cat**
 - [ ] `/cat` (behind sign-in, linked from the home page) lists meals newest first, each showing its date and name.
@@ -327,23 +327,28 @@ The foundation for Cooking Mode, Tasties and the Nekonomi cat (Issues #19–21):
 ## Issue #19: Cooking Mode and "I Made This"
 
 ### What to build
-Let a household mark a recipe as cooked, so the ingredients it used come out of the pantry. The recipe page gets two buttons. **Start cooking** opens Cooking Mode: the recipe's ingredients and instructions, with a multiplier (½×, 1×, 2× or a custom value) that scales every amount, and each amount editable for this cook. **I made this** skips straight to the last step, for logging a meal after the fact. Both end on a review list showing, for each ingredient, the amount used (prefilled, editable) next to what the household's pantry holds. Confirming updates the pantry, offers to add anything that ran out to the grocery list, and logs the meal in the meal log (Issue #18) as kind `recipe`. Cooking Mode never changes the saved recipe.
+Let a household mark a recipe as cooked, so the ingredients it used come out of the pantry. The recipe page gets two buttons. **Start cooking** opens Cooking Mode: the recipe's ingredients and instructions, with a multiplier (½×, 1×, 2× or a custom value) that scales every amount, and each amount editable for this cook. **I made this** skips straight to the last step, for logging a meal after the fact. Both end on a review list showing, for each ingredient, the amount used (prefilled, editable) next to what the household's pantry holds. Confirming updates the pantry, offers to add anything that ran out to the grocery list, and logs the meal in the meal log (Issue #18) as a `cooked` meal linked to the recipe. Cooking Mode never changes the saved recipe.
 
 ### Acceptance criteria
 
 **Cooking Mode**
-- [ ] The recipe page has "Start cooking" and "I made this" buttons.
+- [ ] The recipe page has "Start cooking" and "I made this" buttons. Cooking Mode is its own page, `/recipes/[id]/cook`; "I made this" opens it at the review step (`?step=review`).
 - [ ] Cooking Mode shows the instructions and every ingredient, with amounts scaled by the chosen multiplier (½×, 1×, 2×, or a custom value from 0.25× to 10×).
 - [ ] Each ingredient's amount can be changed for this cook, including to 0 for an ingredient that wasn't used. Optional ingredients start at 0.
 - [ ] Nothing in Cooking Mode writes to `recipes` or `recipe_ingredients`; leaving the page discards the changes.
+- [ ] Amounts show up to 2 decimals without trailing zeros, and as fractions (¼, ⅓, ½, ⅔, ¾) for cup, tsp and tbsp when close. Ingredients with no amount show without one.
+- [ ] Kitchen extras: the screen stays awake while Cooking Mode is open (Wake Lock API, skipped where unsupported); tapping an ingredient strikes it through (display only); the instructions are split on line breaks into numbered steps that can be tapped as done.
 
 **Review and pantry update**
 - [ ] The review list shows each ingredient's amount used next to the household pantry's amount, or "Not in your pantry" (nothing to take out).
-- [ ] When the units are in the same family, the amount is converted and taken out automatically: mass (g, kg, oz, lb), volume (ml, l, tsp, tbsp, cup, fl oz), and identical units (e.g. "can" and "can"). Conversion helpers are pure functions with unit tests.
-- [ ] When the units can't be converted (e.g. "2 cup" of flour against "1 bag"), or the pantry has no quantity, the row asks "All gone / Some left / Unchanged"; "Some left" takes the amount left.
-- [ ] An ingredient that reaches 0 or "All gone" is removed from the pantry, with an "Add to grocery list?" checkbox, unchecked by default.
-- [ ] Confirming applies every pantry change, grocery-list addition and the meal log entry (kind `recipe`, with the recipe, its name at the time and the multiplier) in a single database transaction, scoped to the household (Issue #14), using the pantry's amounts at the moment of confirming.
-- [ ] Afterwards the user sees a summary ("Took 2 cup flour and 3 eggs from the pantry, flour ran out") and the pantry page reflects it.
+- [ ] Units are free text, so a pure function first maps common spellings, plurals and case to one canonical unit ("cups", "Cup" and "c" → cup; "Tbsp." and "tablespoon" → tbsp). Units it doesn't recognize match only the same text, ignoring case and a plural "s" ("Can" = "cans").
+- [ ] When the units are in the same family, the amount is converted and taken out automatically: mass (g, kg, oz, lb), volume (ml, l, tsp, tbsp, cup, fl oz), and identical units (e.g. "can" and "can"). No conversion between mass and volume. The pantry keeps its own unit, rounded to 2 decimals. Conversion helpers are pure functions with unit tests.
+- [ ] Using more than the pantry has stops at 0 (it ran out), with a hint on the row ("Uses more than your pantry has").
+- [ ] When the units can't be converted (e.g. "2 cup" of flour against "1 bag"), or the pantry has no quantity, the row asks "All gone / Some left / Unchanged"; "Some left" takes the amount left as a number in the pantry's unit (or a number and a unit when the pantry has none). An ingredient with no amount in the recipe starts on "Unchanged".
+- [ ] An ingredient that reaches 0 or "All gone" is removed from the pantry, with an "Add to grocery list?" checkbox, unchecked by default. Ticked items are added by name with no amount, and skipped if already pending on the household's grocery list.
+- [ ] The review step has the date eaten, set to today (the browser's date) and editable under the meal log's date rules.
+- [ ] Confirming applies every pantry change, grocery-list addition and the meal log entry (kind `cooked`, named after the recipe at the time, with new nullable columns `recipe_id` (set to null if the recipe is deleted) and `multiplier`) in a single database transaction, scoped to the household (Issue #14), using the pantry's amounts at the moment of confirming.
+- [ ] Afterwards the review is replaced on the same page by a summary ("Took 2 cup flour and 3 eggs from the pantry, flour ran out"), with links to the pantry, the meal log and (if anything was added) the grocery list. Refreshing can't log the meal twice, and the pantry page reflects the changes.
 - [ ] Database tests cover: amounts are taken from the household's pantry rows (not another household's), a failure part-way leaves nothing changed, and a recipe from another household can't be marked as made.
 
 ### Out of scope
@@ -364,7 +369,7 @@ Encourage home cooking without punishing eating out. Each person gets a weekly a
 - [ ] Each user has their own Tasties allowance (default 4, adjustable from 0 to 21) on the home page or a small settings area.
 - [ ] Weeks run Monday to Sunday in the user's own time zone, taken from their browser and stored on the user.
 - [ ] The home page shows the signed-in user's Tasties used this week (their `out` meals) out of their allowance. Going over shows the real count (e.g. "5 of 4") with no warning colors, lockout or penalty.
-- [ ] Home-cooked meals (`cooked` and `recipe`) never use a Tastie.
+- [ ] Home-cooked meals (`cooked`) never use a Tastie.
 - [ ] The meal log on `/cat` groups meals by week, with each week's Tasties used.
 - [ ] Unit tests cover the week boundaries (Monday start, time zones, the Sunday-to-Monday change).
 
@@ -383,7 +388,7 @@ A pixel-art cat that the household shares and feeds by eating. It's a virtual pe
 **The cat**
 - [ ] One cat per household (a user without a household has their own), with a name the household can change (default "Neko").
 - [ ] Hunger is worked out from the last meal time: full right after a meal, empty about 48 hours later. Empty only changes how the cat looks (hungry, meowing at its bowl); nothing is lost.
-- [ ] Shape is worked out from the household's meals in the last 28 days, on a 5-step scale from very fit to very chubby. Every `out` meal counts toward chubby, and every `recipe` or `cooked` meal toward fit. Each step has a friendly label, and none are negative.
+- [ ] Shape is worked out from the household's meals in the last 28 days, on a 5-step scale from very fit to very chubby. Every `out` meal counts toward chubby, and every `cooked` meal toward fit. Each step has a friendly label, and none are negative.
 - [ ] Hunger and shape are pure functions with unit tests (including no meals yet, all out, all home, and the 28-day cut-off).
 
 **Pixel art and animation**

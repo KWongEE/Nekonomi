@@ -173,6 +173,11 @@ export const meals = pgTable(
     // When Claude was asked. Set before the call, so a failed call isn't
     // retried, and counted toward the household's daily limit.
     cuisineCheckedOn: timestamp("cuisine_checked_on", { withTimezone: true }),
+    // Issue #19: the recipe a meal was cooked from (Cooking Mode or "I made
+    // this"), and how much of it. Empty for meals logged by hand; the link is
+    // cleared if the recipe is deleted, but the meal keeps its name.
+    recipeId: uuid("recipe_id").references((): AnyPgColumn => recipes.id, { onDelete: "set null" }),
+    multiplier: numeric("multiplier", { precision: 4, scale: 2 }),
   },
   (t) => [index("meals_user_eaten_on_idx").on(t.userId, t.eatenOn)]
 );

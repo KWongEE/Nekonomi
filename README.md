@@ -30,12 +30,22 @@ Existing solutions typically separate recipe discovery from pantry management, f
 - **🪄 Smart Meal Suggestions:** Personalized recipe recommendations based purely on what's currently available in your pantry.
 - **🛒 Intelligent Grocery Lists:** Automatically generate shopping lists based on what's missing for your planned meals.
 - **🔄 Auto-Migration:** Items automatically move to your Pantry when checked off the Grocery List.
+- **👩‍🍳 Cooking Mode:** Cook from a recipe at any size, then let the pantry update itself with what you used, and log the meal.
 - **🐱 Meal Log:** Log what you cooked or ate out in two taps, then browse it as a list or by day, week, month and year.
 - **📷 Add by Photo:** Snap your shelves, fridge or a grocery receipt and add everything in it to your Pantry at once, even from a computer, by scanning a QR code with your phone.
 
 ---
 
 ## 🆕 Updates
+
+### 👩‍🍳 Cooking Mode and "I Made This" (Issue #19)
+
+Every recipe page has **👩‍🍳 Start cooking** and **✅ I made this**.
+
+- **Start cooking** opens Cooking Mode at `/recipes/[id]/cook`: pick ½×, 1×, 2× or a custom multiplier (¼× to 10×) and every amount scales. Tap an amount to change it for this cook (optional ingredients start at 0), tap an ingredient to tick it off, and tap each numbered step as you finish it. The screen stays awake while it's open. Nothing here changes the saved recipe.
+- **I made this** skips straight to the review, for logging a meal after the fact.
+
+The review shows each ingredient's amount used next to what the household's pantry holds. Units in the same family convert automatically (g, kg, oz, lb; ml, l, tsp, tbsp, cup, fl oz), and common spellings like "cups" or "Tbsp." are understood. Where they can't convert (2 cup of flour against 1 bag), you pick **All gone**, **Some left** or **Unchanged**. Anything that runs out leaves the pantry, with an optional **Add to grocery list?**. Confirming updates the pantry, the grocery list and the meal log together, all or nothing, and shows what came out.
 
 ### 🐱 Meal Log, by Day, Week, Month and Year, with Cuisines (Issues #18, #22 and #23)
 
