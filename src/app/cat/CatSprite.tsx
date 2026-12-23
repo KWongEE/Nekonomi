@@ -6,7 +6,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { CatCoat } from "./coats";
 import { describeCat, restingPose, shapePose, type Pose, type ShapeStep } from "./cat-state";
-import { HEIGHT, PALETTES, WIDTH, catFrames, toRuns } from "./pixels";
+import { HEIGHT, PALETTES, WIDTH, catFrames, eatSpriteFrames, keyColor, spriteFor, toRuns, type Frame } from "./pixels";
+import type { DishSprite, MealSprite } from "./sprites";
 
 // How long the cat spends idle, then in its shape's pose, before switching.
 const IDLE_MS = 7000;
@@ -34,6 +35,8 @@ export function CatSprite({
   level,
   scale = 4,
   pose: fixedPose,
+  eating,
+  onDoneEating,
 }: {
   name: string;
   coat: CatCoat;
@@ -41,8 +44,11 @@ export function CatSprite({
   level: 0 | 1 | 2 | 3;
   // Pixels on screen per pixel of art.
   scale?: number;
-  // Always this pose (e.g. eating, Issue #25), instead of the usual routine.
+  // Always this pose, instead of the usual routine.
   pose?: Pose;
+  // Eat this dish once (Issue #25), then call onDoneEating. A new id eats again.
+  eating?: { meal: MealSprite; id: string } | null;
+  onDoneEating?: () => void;
 }) {
   const reduced = useReducedMotion();
   const resting = fixedPose ?? restingPose(level, shape);
@@ -90,10 +96,91 @@ export function CatSprite({
   const pose = reduced ? resting : state.pose;
   const frames = catFrames(pose, shape);
   const current = frames[reduced ? 0 : Math.min(state.frame, frames.length - 1)];
-  const palette = PALETTES[coat];
-  const runs = useMemo(() => toRuns(current.grid), [current]);
   const label = describeCat(name, coat, shape, level);
 
+  if (eating) {
+    return (
+      <EatingOnce
+        key={eating.id}
+        sprite={spriteFor(eating.meal)}
+        coat={coat}
+        shape={shape}
+        scale={scale}
+        label={`${name} is eating.`}
+        reduced={reduced}
+        onDone={onDoneEating}
+      />
+    );
+  }
+  return <PixelArt frame={current} coat={coat} scale={scale} label={label} />;
+}
+
+// How long a still eating frame shows when motion is reduced.
+const STILL_EATING_MS = 2500;
+
+/** The eating frames, played through once. */
+function EatingOnce({
+  sprite,
+  coat,
+  shape,
+  scale,
+  label,
+  reduced,
+  onDone,
+}: {
+  sprite: DishSprite;
+  coat: CatCoat;
+  shape: ShapeStep;
+  scale: number;
+  label: string;
+  reduced: boolean;
+  onDone?: () => void;
+}) {
+  const frames = useMemo(() => eatSpriteFrames(shape, sprite), [shape, sprite]);
+  const [frame, setFrame] = useState(0);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    if (reduced) {
+      timer = setTimeout(() => onDone?.(), STILL_EATING_MS);
+      return () => clearTimeout(timer);
+    }
+    let i = 0;
+    const tick = () => {
+      timer = setTimeout(() => {
+        i += 1;
+        if (i >= frames.length) {
+          onDone?.();
+          return;
+        }
+        setFrame(i);
+        tick();
+      }, frames[i].ms);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [frames, reduced, onDone]);
+
+  // With reduced motion: one still frame, half eaten.
+  const shown = reduced ? frames[Math.floor(frames.length / 2)] : frames[frame];
+  return <PixelArt frame={shown} coat={coat} scale={scale} label={label} sprite={sprite} />;
+}
+
+function PixelArt({
+  frame,
+  coat,
+  scale,
+  label,
+  sprite,
+}: {
+  frame: Frame;
+  coat: CatCoat;
+  scale: number;
+  label: string;
+  sprite?: DishSprite;
+}) {
+  const palette = PALETTES[coat];
+  const runs = useMemo(() => toRuns(frame.grid), [frame]);
   return (
     <div className="relative inline-block" style={{ width: WIDTH * scale, height: HEIGHT * scale }}>
       <svg
@@ -112,18 +199,18 @@ export function CatSprite({
             y={r.y}
             width={r.w}
             height={1}
-            fill={palette[r.key]}
+            fill={keyColor(r.key, palette, sprite)}
             opacity={r.key === "g" ? 0.35 : undefined}
           />
         ))}
       </svg>
-      {current.say && (
+      {frame.say && (
         <span
           aria-hidden
           className="absolute rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-800 shadow"
           style={{ left: WIDTH * scale * 0.52, top: HEIGHT * scale * 0.02 }}
         >
-          {current.say}
+          {frame.say}
         </span>
       )}
     </div>

@@ -4,6 +4,7 @@
 // Pure: no React, so it's unit-tested and cached per pose and shape.
 import type { CatCoat } from "./coats";
 import type { Pose, ShapeStep } from "./cat-state";
+import type { DishSprite, MealSprite } from "./sprites";
 
 export const WIDTH = 40;
 export const HEIGHT = 32;
@@ -17,7 +18,7 @@ export type Frame = { grid: Grid; ms: number; say?: string };
 //   b belly     p pink      e eye            w eye shine
 //   k bowl      K bowl rim  d food           D food shade
 //   y yarn      Y yarn dark z zzz            g ground shadow
-type Palette = Record<string, string>;
+export type Palette = Record<string, string>;
 
 const SHARED: Palette = {
   k: "#5b8bd9",
@@ -83,7 +84,7 @@ function outline(g: Grid) {
     for (let x = 0; x < WIDTH; x++) {
       if (g[y][x]) continue;
       const near = [g[y - 1]?.[x], g[y + 1]?.[x], g[y]?.[x - 1], g[y]?.[x + 1]];
-      if (near.some((k) => k && !UNOUTLINED.has(k) && k !== "o")) edge.push([x, y]);
+      if (near.some((k) => k && !UNOUTLINED.has(k) && k !== "o" && !k.startsWith("S"))) edge.push([x, y]);
     }
   }
   for (const [x, y] of edge) g[y][x] = "o";
@@ -377,4 +378,99 @@ export function bowlMeterGrid(level: 0 | 1 | 2 | 3): string[][] {
   put(2, 4, 8, "k");
   put(3, 5, 6, "K");
   return g;
+}
+
+const headOnly = head;
+
+// ─── Dish sprites (Issue #25) ─────────────────────────────
+
+/** A bowl of rice with a sprig of green: what the cat eats for a home meal without a drawing. */
+export const GENERIC_DISH: DishSprite = {
+  palette: ["#3b2a20", "#eef2f8", "#b8c4d4", "#5b8bd9", "#fffaf0", "#e6d8bd", "#cbd5e1", "#6bbf59"],
+  rows: [
+    "......6....6....",
+    ".....6....6.....",
+    "......6....6....",
+    "................",
+    ".....000000.....",
+    "...0044474400...",
+    "..045444444540..",
+    ".00000000000000.",
+    ".01111111111110.",
+    ".01333333333310.",
+    "..011111111110..",
+    "..021111111120..",
+    "...0221111220...",
+    "....00000000....",
+    ".....022220.....",
+    ".....000000.....",
+  ],
+};
+
+/** A takeout pail with a wire handle: what the cat eats for a meal out. */
+export const TAKEOUT_BOX: DishSprite = {
+  palette: ["#3a2a22", "#f4f1ea", "#d6d0c4", "#d64545", "#8a8f98", "#e4ddcf"],
+  rows: [
+    "................",
+    "......4444......",
+    ".....4....4.....",
+    "....4......4....",
+    "...4........4...",
+    "..000000000000..",
+    "..011111111110..",
+    "..055555555550..",
+    "...0111111110...",
+    "...0133333310...",
+    "...0131111310...",
+    "...0111111110...",
+    "....01111120....",
+    "....01111220....",
+    "....00000000....",
+    "................",
+  ],
+};
+
+/** The drawing the cat eats for a meal: its own, or the fallback for its kind. */
+export function spriteFor(meal: MealSprite): DishSprite {
+  if (meal.kind === "drawn") return meal.sprite;
+  return meal.kind === "takeout" ? TAKEOUT_BOX : GENERIC_DISH;
+}
+
+/** A sprite as a grid whose keys are "S" plus the palette digit, e.g. "S3". Bites from the left blank the first `bitten` columns. */
+export function spriteGrid(sprite: DishSprite, bitten = 0): Grid {
+  return sprite.rows.map((row) => [...row].map((ch, x) => (ch === "." || x < bitten ? "" : `S${ch}`)));
+}
+
+/** The color for a grid key: the coat's palette, or the dish sprite's for "S…" keys. */
+export function keyColor(key: string, palette: Palette, sprite?: DishSprite): string | undefined {
+  if (key.startsWith("S")) return sprite?.palette[parseInt(key.slice(1), 16)];
+  return palette[key];
+}
+
+const BITES = [0, 0, 4, 4, 8, 8, 12, 12, 16];
+
+/**
+ * The cat eating a dish: head down over the sprite, which disappears a bite
+ * at a time from the left, ending with an empty spot and a happy cat. Played
+ * once; not cached, since every dish is different.
+ */
+export function eatSpriteFrames(shape: ShapeStep, sprite: DishSprite): Frame[] {
+  const cx = 13;
+  const rx = BODY_RX[shape];
+  return BITES.map((bitten, i) => {
+    const g = blank();
+    sittingBody(g, cx, shape, "none");
+    paws(g, cx, rx, "none");
+    outline(g);
+    // The dish on the ground to the right, under the cat's lowered head.
+    const dish = spriteGrid(sprite, bitten);
+    dish.forEach((row, y) => row.forEach((key, x) => key && px(g, 20 + x, 16 + y, key)));
+    const done = i === BITES.length - 1;
+    const head = blank();
+    headOnly(head, cx + 5, done ? 9 : 11 + (i % 2), shape >= 3, done ? "happy" : i % 2 ? "happy" : "closed");
+    outline(head);
+    head.forEach((row, y) => row.forEach((key, x) => key && (g[y][x] = key)));
+    shadow(g, cx, rx + 2);
+    return { grid: g, ms: done ? 700 : 300 };
+  });
 }

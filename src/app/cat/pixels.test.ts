@@ -1,7 +1,21 @@
 import { describe, it, expect } from "vitest";
 import { CAT_COATS } from "./coats";
 import type { Pose, ShapeStep } from "./cat-state";
-import { HEIGHT, PALETTES, WIDTH, bowlMeterGrid, catFrames, toRuns } from "./pixels";
+import {
+  GENERIC_DISH,
+  HEIGHT,
+  PALETTES,
+  TAKEOUT_BOX,
+  WIDTH,
+  bowlMeterGrid,
+  catFrames,
+  eatSpriteFrames,
+  keyColor,
+  spriteFor,
+  spriteGrid,
+  toRuns,
+} from "./pixels";
+import { mealSprite, validateSprite } from "./sprites";
 
 const POSES: Pose[] = ["idle", "play", "nap", "hungry", "eat"];
 const SHAPES: ShapeStep[] = [0, 1, 2, 3, 4];
@@ -76,5 +90,42 @@ describe("bowlMeterGrid", () => {
     expect(food[1]).toBeGreaterThan(food[0]);
     expect(food[2]).toBeGreaterThan(food[1]);
     expect(food[3]).toBeGreaterThan(food[2]);
+  });
+});
+
+describe("dish sprites (Issue #25)", () => {
+  it("draws valid fallback sprites", () => {
+    expect(validateSprite(GENERIC_DISH)).toEqual(GENERIC_DISH);
+    expect(validateSprite(TAKEOUT_BOX)).toEqual(TAKEOUT_BOX);
+  });
+
+  it("picks the drawing, a generic dish or a takeout box", () => {
+    const drawn = { palette: ["#123456"], rows: Array(16).fill("0".repeat(16)) };
+    expect(spriteFor(mealSprite("cooked", drawn))).toBe(drawn);
+    expect(spriteFor(mealSprite("cooked", null))).toBe(GENERIC_DISH);
+    expect(spriteFor(mealSprite("out", drawn))).toBe(TAKEOUT_BOX);
+  });
+
+  it("colors sprite pixels from the sprite's palette", () => {
+    expect(keyColor("S1", PALETTES.orange, TAKEOUT_BOX)).toBe(TAKEOUT_BOX.palette[1]);
+    expect(keyColor("Sa", PALETTES.orange, { palette: Array(11).fill("#000000").map((c, i) => (i === 10 ? "#abcdef" : c)), rows: [] })).toBe("#abcdef");
+    expect(keyColor("f", PALETTES.orange)).toBe(PALETTES.orange.f);
+  });
+
+  it("takes bites from the left", () => {
+    const filled = (grid: string[][]) => grid.flat().filter(Boolean).length;
+    expect(filled(spriteGrid(GENERIC_DISH, 8))).toBeLessThan(filled(spriteGrid(GENERIC_DISH)));
+    expect(filled(spriteGrid(GENERIC_DISH, 16))).toBe(0);
+  });
+
+  it("eats the whole dish, frame by frame, at every shape", () => {
+    for (const shape of [0, 1, 2, 3, 4] as const) {
+      const frames = eatSpriteFrames(shape, TAKEOUT_BOX);
+      const dish = frames.map((f) => f.grid.flat().filter((k) => k.startsWith("S")).length);
+      expect(frames.every((f) => f.grid.length === HEIGHT && f.grid.every((r) => r.length === WIDTH))).toBe(true);
+      expect(dish[0]).toBeGreaterThan(0);
+      expect(dish.at(-1)).toBe(0);
+      for (let i = 1; i < dish.length; i++) expect(dish[i]).toBeLessThanOrEqual(dish[i - 1]);
+    }
   });
 });
