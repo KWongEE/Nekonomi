@@ -156,6 +156,15 @@ describe("the backfill", () => {
 
     expect(vi.mocked(drawDishSprite).mock.calls.map(([n]) => n)).toEqual(["toast", "Dal", "Old soup"].slice(0, BACKFILL_PER_VISIT));
   });
+
+  it("does nothing, quietly, when every dish already has a drawing", async () => {
+    await log(ids.a, "cooked", "Soup");
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    await drawMissingSprites(ids.a);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+    expect(drawDishSprite).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("where sprites show", () => {

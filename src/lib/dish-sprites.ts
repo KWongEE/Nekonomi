@@ -59,6 +59,7 @@ export async function drawMissingSprites(userId: string, names?: string[]): Prom
       .from(dishSprites)
       .where(and(eq(dishSprites.catId, cat.id), inArray(dishSprites.nameKey, [...candidates.keys()])));
     for (const { nameKey } of known) candidates.delete(nameKey);
+    if (candidates.size === 0) return;
 
     const [{ used }] = await db
       .select({ used: count() })
