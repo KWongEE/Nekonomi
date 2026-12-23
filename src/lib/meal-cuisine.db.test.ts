@@ -77,7 +77,7 @@ describe("logging a meal", () => {
   it("asks Claude for a named meal's cuisine after saving it", async () => {
     claudeAnswers({ Ramen: "Japanese" });
     signInAs(ids.a);
-    expect(await logMeal({ kind: "out", name: "Ramen", eatenOn: today, today })).toEqual({ ok: true });
+    expect(await logMeal({ kind: "out", name: "Ramen", eatenOn: today, today })).toMatchObject({ ok: true, kind: "out" });
     await settle();
     const [meal] = await mealsOf(ids.a);
     expect(meal).toMatchObject({ cuisine: "Japanese", cuisineByUser: false });

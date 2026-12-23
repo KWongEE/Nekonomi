@@ -14,10 +14,15 @@ import { tagMealCuisines } from "@/lib/meal-cuisine";
 import { saveTastieAllowance } from "@/lib/tasties";
 import { renameCat, setCatCoat } from "@/lib/cat";
 import { type Cuisine, isCuisine } from "./cuisines";
+import type { DishSprite } from "./sprites";
 import { daysBetween, validateMeal } from "./meals";
 import { TIME_ZONE_COOKIE, todayInTimeZone } from "./periods";
 
-export type LogMealResult = { ok: true } | { ok: false; error: string };
+// The sprite the cat eats is the dish's drawing if one is stored already
+// (Issue #25); a new name's drawing is made after the response, so it's null.
+export type LogMealResult =
+  | { ok: true; kind: "cooked" | "out"; sprite: DishSprite | null }
+  | { ok: false; error: string };
 
 export async function logMeal(raw: {
   kind: unknown;
@@ -44,7 +49,7 @@ export async function logMeal(raw: {
   if (checked.meal.name) after(() => tagMealCuisines(userId, [meal.id]));
   revalidatePath("/cat");
   revalidatePath("/"); // this week's Tasties (Issue #20)
-  return { ok: true };
+  return { ok: true, kind: checked.meal.kind, sprite: null };
 }
 
 /** Delete a meal. Only the person who logged it can. */
@@ -88,6 +93,8 @@ export type MealLogEntry = {
   name: string | null;
   eatenOn: string;
   cuisine: Cuisine | null;
+  // The dish's drawing (Issue #25), or null for a generic dish / takeout box.
+  sprite: DishSprite | null;
   loggedBy: string;
   isMine: boolean;
 };
@@ -118,6 +125,7 @@ function toEntry(row: MealRow, userId: string): MealLogEntry {
     name: row.name,
     eatenOn: row.eatenOn,
     cuisine: row.cuisine,
+    sprite: null,
     loggedBy:
       row.userId === userId
         ? "You"

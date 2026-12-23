@@ -16,6 +16,7 @@ import {
   type ShapeStep,
 } from "@/app/cat/cat-state";
 import type { CatCoat } from "@/app/cat/coats";
+import type { DishSprite } from "@/app/cat/sprites";
 
 export type CatRow = typeof cats.$inferSelect;
 
@@ -47,6 +48,8 @@ export type CatView = {
   // Meals in the 28 days that set the shape.
   cooked: number;
   out: number;
+  // The household's latest meal logged, for the eating animation (Issue #25).
+  lastMeal: { kind: "cooked" | "out"; sprite: DishSprite | null; loggedAt: Date } | null;
 };
 
 /**
@@ -76,6 +79,7 @@ export async function getCatView(userId: string, today: string, now: Date = new 
     shape: shapeFromCounts(cooked, out),
     cooked,
     out,
+    lastMeal: null,
   };
 }
 

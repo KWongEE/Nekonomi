@@ -36,7 +36,7 @@ const today = new Date().toISOString().slice(0, 10);
 async function log(userId: string, kind: "cooked" | "out", name: string | null) {
   signInAs(userId);
   const result = await logMeal({ kind, name, eatenOn: today, today });
-  expect(result).toEqual({ ok: true });
+  expect(result).toMatchObject({ ok: true, kind });
 }
 
 async function cleanup() {
