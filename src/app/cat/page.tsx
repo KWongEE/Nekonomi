@@ -12,6 +12,8 @@ import { drawMissingSprites } from "@/lib/dish-sprites";
 import { getWeekTasties } from "@/lib/tasties";
 import { getCatView } from "@/lib/cat";
 import { CatPanel } from "./CatPanel";
+import { PastCatPanel } from "./PastCatPanel";
+import { getPastCatView } from "@/lib/past-cat";
 import { getMealLog, getMealsBetween, type MealLogEntry } from "./actions";
 import { CuisinePicker } from "./CuisinePicker";
 import { DeleteMealButton } from "./DeleteMealButton";
@@ -127,7 +129,7 @@ export default async function CatPage({
         {state.period === "list" ? (
           <ListView state={state} today={today} userId={userId} href={href} />
         ) : (
-          <CalendarView state={state} period={state.period} today={today} userId={userId} href={href} />
+          <CalendarView state={state} period={state.period} today={today} userId={userId} timeZone={timeZone} href={href} />
         )}
       </div>
     </div>
@@ -136,12 +138,21 @@ export default async function CatPage({
 
 type SectionProps = { state: State; today: string; userId: string; href: (next: Partial<State>) => string };
 
-async function CalendarView({ state, period, today, userId, href }: SectionProps & { period: CalendarPeriod }) {
+async function CalendarView({
+  state,
+  period,
+  today,
+  userId,
+  timeZone,
+  href,
+}: SectionProps & { period: CalendarPeriod; timeZone: string | undefined }) {
   const { from, to } = periodRange(period, state.date);
-  const [meals, tasties] = await Promise.all([
+  const [meals, tasties, pastCat] = await Promise.all([
     getMealsBetween(state.who, from, to),
     // The Week view's title also shows the week's Tasties (Issue #20).
     period === "week" ? getWeekTasties(userId, state.who, [from]) : null,
+    // The Day view shows the cat as it was at the end of that day (Issue #26).
+    period === "day" ? getPastCatView(userId, state.date, timeZone) : null,
   ]);
   const weekTasties = tasties?.get(from);
   const View = VIEWS[period];
@@ -179,6 +190,7 @@ async function CalendarView({ state, period, today, userId, href }: SectionProps
           </Link>
         </nav>
       </div>
+      {pastCat && <PastCatPanel view={pastCat} />}
       <View
         date={state.date}
         today={today}
