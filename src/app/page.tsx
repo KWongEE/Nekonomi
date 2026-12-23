@@ -9,6 +9,8 @@ import { weekStartOf } from "./cat/tasties";
 import { getWeekTasties } from "@/lib/tasties";
 import { getCatView } from "@/lib/cat";
 import { CatCard } from "./cat/CatCard";
+import { homeWrappedYear } from "./cat/wrapped";
+import { WrappedHomeCard } from "./cat/wrapped/WrappedLinks";
 
 export const metadata = {
   title: "Nekonomi",
@@ -61,6 +63,8 @@ export default async function Home() {
     getCatView(session.user.id, today),
   ]);
   const [mine] = weeks.get(week) ?? [];
+  // Nekonomi Wrapped (Issue #24), for the year that's ending or just ended.
+  const wrappedYear = homeWrappedYear(today);
 
   return (
     <div className="min-h-screen bg-slate-950 px-4 py-10 text-slate-100">
@@ -75,6 +79,8 @@ export default async function Home() {
             Hi, {session.user.name?.split(" ")[0] ?? session.user.email} — what would you like to do?
           </p>
         </div>
+
+        {wrappedYear && <WrappedHomeCard year={wrappedYear} />}
 
         {/* Log a meal (Issue #18) */}
         <LogMealButtons />

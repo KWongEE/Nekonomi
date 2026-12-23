@@ -14,6 +14,8 @@ import { getCatView } from "@/lib/cat";
 import { CatPanel } from "./CatPanel";
 import { PastCatPanel } from "./PastCatPanel";
 import { getPastCatView } from "@/lib/past-cat";
+import { getWrappedYears } from "@/lib/wrapped";
+import { WrappedLinks } from "./wrapped/WrappedLinks";
 import { getMealLog, getMealsBetween, type MealLogEntry } from "./actions";
 import { CuisinePicker } from "./CuisinePicker";
 import { DeleteMealButton } from "./DeleteMealButton";
@@ -62,7 +64,7 @@ export default async function CatPage({
 
   const timeZone = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
   const today = todayInTimeZone(timeZone);
-  const cat = await getCatView(userId, today);
+  const [cat, wrappedYears] = await Promise.all([getCatView(userId, today), getWrappedYears(userId, today)]);
   const params = await searchParams;
   const state: State = {
     who: params.who === "household" ? "household" : "mine",
@@ -102,6 +104,9 @@ export default async function CatPage({
         </div>
 
         <CatPanel cat={cat} />
+
+        {/* Nekonomi Wrapped (Issue #24) */}
+        <WrappedLinks years={wrappedYears} thisYear={Number(today.slice(0, 4))} />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav className="flex flex-wrap gap-1" aria-label="View">

@@ -456,38 +456,51 @@ Give every named meal a **cuisine** (Japanese, Italian, Mexican…) so Wrapped (
 ## Issue #24: Nekonomi Wrapped
 
 ### What to build
-A playful year-in-review, in the spirit of Spotify Wrapped. Each person can open their **Wrapped** for any year at any time: during the year it's "your year so far", and after it ends it's final. It's a series of full-screen cards, tapped or swiped through, built from their meal log, with a summary card at the end. Past years stay viewable.
+A playful year-in-review, in the spirit of Spotify Wrapped. Each person can open their **Wrapped** for any year at any time: during the year it's "your year so far", and after it ends it's final. It's a series of full-screen cards you tap through like stories, built from their meal log, ending with a summary card. Past years stay viewable. Statistics are worked out fresh each time it's opened (nothing is stored), so a deleted or edited meal is reflected.
 
 ### Acceptance criteria
 
 **Access**
-- [ ] `/cat/wrapped/<year>` shows the signed-in user's own Wrapped for that year, linked from `/cat` ("Your 2026 Wrapped"). During the year it's labeled "so far".
+- [ ] `/cat/wrapped/<year>` shows the signed-in user's own Wrapped for that year. During the year it's labeled "so far". The year is the meals' eaten date; "this year" is in the viewer's time zone (the time-zone cookie).
+- [ ] `/cat` has a "Your 2026 Wrapped" link near the cat, plus a small year picker listing every year from the year of the user's first logged meal up to this year. Future years aren't linked; any other year in the URL shows a friendly "Nothing here" card.
+- [ ] The home page shows a highlighted "Your 2026 Wrapped is here" card from December 1 to January 31, for the year that's ending or just ended.
 - [ ] Wrapped is personal: only the signed-in user's own meals, except the cat's journey, which is the household's shared cat.
 - [ ] A year with fewer than 10 logged meals shows a friendly "Not enough meals yet" card instead of thin statistics.
 
-**Cards** (each skipped when there isn't enough data for it)
+**Moving through the cards**
+- [ ] Stories style: progress bars across the top; tap the right side for the next card and the left side for the previous one; swipe on a phone; arrow keys on a computer. Cards never advance on their own.
+- [ ] Animations respect "reduce motion": cards change without movement and the cat shows a still frame.
+
+**Cards** (each skipped when there isn't enough data for it; ties go to the earlier one: the earliest month or weekday, or the name first logged)
 - [ ] **Totals:** meals logged, home-cooked versus eaten out, and the share cooked at home.
-- [ ] **Top cuisine**, with a pie chart of all cuisines (Issue #23); Unknown is left out of the chart.
-- [ ] **Favorite home-cooked meal** and **favorite meal out**: the most-logged names (case and spacing ignored), with how many times.
-- [ ] **When you eat out**: the weekday you ate out most ("You mostly ate out on Saturdays"), with a small bar chart of all seven days.
-- [ ] **Longest home-cooking streak**: the most consecutive days with at least one home-cooked meal.
-- [ ] **Best month**: the month with the highest share of home cooking.
-- [ ] **Tasties** (Issue #20): how many weeks you stayed within your allowance.
-- [ ] **The cat's journey** (Issue #21): the cat's shape on January 1 (or when it arrived) next to its shape at the end of the year or today, with a friendly caption.
-- [ ] **A title** based on the year, e.g. "Ramen Royalty" for a Japanese-heavy year or "Home Chef" for mostly home cooking, from a fixed list of fun titles.
-- [ ] **Summary card** with the highlights on one screen.
+- [ ] **Top cuisine** (Issue #23), with a hand-drawn SVG donut chart of all cuisines and a labeled legend; Unknown is left out. Needs 5+ meals with a known cuisine.
+- [ ] **Favorite home-cooked meal:** the most-logged name (case and spacing ignored), with how many times, shown with its dish sprite (Issue #25) large, and the cat eating it. Needs a name logged 2+ times.
+- [ ] **Favorite meal out:** the same for meals out, shown with the takeout box. Needs a name logged 2+ times.
+- [ ] **When you eat out:** the weekday you ate out most ("You mostly ate out on Saturdays"), with a hand-drawn SVG bar chart of all seven days. Needs 5+ meals out.
+- [ ] **Longest home-cooking streak:** the most consecutive days with at least one home-cooked meal. Needs 2+ days.
+- [ ] **Best month:** the month with the highest share of home cooking, among months with 5+ meals.
+- [ ] **Tasties** (Issue #20): how many weeks you stayed within your allowance, out of the finished Monday-to-Sunday weeks that start in that year (from the week of the year's first logged meal, since before that there was nothing to keep track of), each judged by its own allowance. The week in progress isn't judged yet; a week starting Dec 28 belongs to that year.
+- [ ] **The cat's journey** (Issues #21, #26): two cats side by side, its shape on January 1 (or the day of the household's first meal, if later) and at the end of the year (or today), with shape names and a friendly caption such as "Neko went from Noodle to Mochi. Worth it." Uses the cat's current name and coat.
+- [ ] **A title** for the year from a fixed list, chosen by plain rules in this order:
+  1. **Habit titles** win first: a 30+ day home-cooking streak is "Streak Master"; one dish logged 20+ times is "Creature of Habit".
+  2. **Cuisine titles** when one cuisine is 30%+ of meals with a known cuisine: Japanese "Ramen Royalty", Chinese "Dumpling Dynasty", Korean "Kimchi Captain", Thai "Pad Thai Pro", Vietnamese "Pho Fanatic", Indian "Curry Connoisseur", Middle Eastern "Falafel Fan", Mediterranean "Olive Oil Oracle", Italian "Pasta Prodigy", French "Croissant Count", Mexican "Taco Titan", Latin American "Empanada Enthusiast", American "Burger Baron". (Other and Unknown have no title.)
+  3. **Cat titles** when the cat ends the year at an extreme shape: Noodle "Noodle Whisperer", Bao "Proud Bao Parent".
+  4. **Home-cooking titles** otherwise, by home-cooked share: 80%+ "Home Chef", 60%+ "Kitchen Regular", 40%+ "Balanced Eater", 20%+ "Out-and-About", below that "Takeout Connoisseur".
+- [ ] **Summary card:** the title large at the top, the favorite dish's sprite and the cat, then four headline stats: meals logged, % home-cooked, top cuisine, longest streak (a stat whose card was skipped is left out). Fits a phone screen without scrolling.
 
 **Quality**
-- [ ] All statistics are pure functions over a list of meals, with unit tests (ties, empty years, leap years, unnamed meals).
-- [ ] Cards work on a phone, with tap or swipe to move between them and arrow keys on a computer. Animations respect "reduce motion" settings.
+- [ ] All statistics and the title are pure functions over a list of meals (plus allowances and dates), with unit tests: ties, empty years, leap years, unnamed meals, year boundaries, and each minimum.
+- [ ] Charts are plain SVG in our own code (no chart library), with the numbers also given as text for screen readers.
+- [ ] Database tests for the server data: only the user's own meals, the household's cat, the year range.
 
 ### Out of scope
 - Sharing Wrapped as an image or link outside Nekonomi (a possible follow-up).
 - A combined household Wrapped.
+- Titles or captions written by Claude.
+- Cards that advance on their own.
 
 ### Blocked by
-- Issue #18 (Meal Log) and Issue #23 (Cuisine). The Tasties and cat cards need Issues #20 and #21; Wrapped can ship before them with those cards hidden.
-
+- Issues #18, #20, #21, #23, #25 and #26 (all merged).
 ---
 
 ## Issue #25: Dish Sprites and Eating Animations
